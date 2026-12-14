@@ -1,51 +1,99 @@
-<h1 align="center">The Good Films</h1>
+<h1 align="center"><a href="https://the-goodfilms.onrender.com/"><img src=".github/assets/marquee.webp" width="100%" alt="The Good Films"></a></h1>
 
-<p align="center">Find a film for tonight, pick up a series where you left off, or tune in to a live event.</p>
+<p align="center"><strong>Great stories. One screen. Your next watch.</strong></p>
 
 <p align="center">
-  <a href="https://the-goodfilms.onrender.com/"><strong>Open The Good Films</strong></a> ·
-  <a href="#find-your-next-watch">Explore the catalog</a> ·
-  <a href="#local-development">Run locally</a> ·
-  <a href="#architecture">Architecture</a>
+  <a href="https://the-goodfilms.onrender.com/"><img src=".github/assets/ticket-open.webp" width="166" alt="Open The Good Films"></a>
+  <a href="#find-your-next-watch"><img src=".github/assets/ticket-catalog.webp" width="166" alt="Explore catalog"></a>
+  <a href="#local-development"><img src=".github/assets/ticket-local.webp" width="166" alt="Run locally"></a>
+  <a href="#architecture"><img src=".github/assets/ticket-architecture.webp" width="166" alt="Architecture"></a>
 </p>
 
 <p align="center">
   <a href="https://the-goodfilms.onrender.com/"><picture>
-    <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset=".github/assets/home-mobile.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/home.webp">
+    <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset=".github/assets/movies-mobile.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/movies.webp">
     <source media="(max-width: 600px)" srcset=".github/assets/tour-mobile.webp">
-    <img src=".github/assets/tour.webp" width="100%" alt="Open The Good Films. The tour moves from Interstellar in the spotlight to the movie shelves and film details.">
+    <img src=".github/assets/tour.webp" width="100%" alt="Open The Good Films. The tour moves from the movie shelves to Interstellar’s details and a search for Dune.">
   </picture></a>
 </p>
 
 **Try the [demo](https://the-goodfilms.onrender.com/)** with username `test` and password `test123`. Press <kbd>/</kbd> to search for *Interstellar*, then open the poster to see the cast and runtime.
 
+<p align="center">
+  <img src=".github/assets/divider-clapper.webp" width="440" alt="">
+</p>
+
 ## Find your next watch
 
-| Browse the shelves | Open a title |
-| :--- | :--- |
-| ![Popular movies in a horizontal row with a genre selector](.github/assets/movies.webp) | ![Interstellar with its synopsis, genres and runtime](.github/assets/film.webp) |
-| Filter **Movies** by genre, see what’s airing today in **TV Shows**, or browse **Anime** by genre and rating. | Check the cast and **More Like This**. For a series, choose a season and switch between episode cards and a list. |
-
-<details>
-<summary><strong>See the catalog on a phone</strong></summary>
+<p align="center">
+  <a href="https://the-goodfilms.onrender.com/?tab=movies"><img src=".github/assets/catalog-movies.webp" width="240" alt="Movies — Browse films by genre or popularity."></a>
+  <a href="https://the-goodfilms.onrender.com/?tab=tv"><img src=".github/assets/catalog-tv.webp" width="240" alt="TV Shows — See what’s airing today."></a>
+  <a href="https://the-goodfilms.onrender.com/?tab=anime"><img src=".github/assets/catalog-anime.webp" width="240" alt="Anime — Browse genres and top picks."></a>
+</p>
 
 <p align="center">
-  <img src=".github/assets/movies-mobile.webp" width="40%" alt="Movie shelves and genre filter on a phone">
-  <img src=".github/assets/film-mobile.webp" width="40%" alt="Interstellar details and watch controls on a phone">
+  <img src=".github/assets/divider-film.webp" width="440" alt="">
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset=".github/assets/details-mobile.webp">
+    <img src=".github/assets/details.webp" width="100%" alt="Behind the title — Check the cast and runtime, then find another film with More Like This.">
+  </picture>
+</p>
+
+For a series, choose a season and switch between episode cards and a list.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset=".github/assets/resume-mobile.webp">
+    <img src=".github/assets/resume.webp" width="100%" alt="Continue Watching — Pick up a film or episode where you left off in the same browser profile.">
+  </picture>
+</p>
+
+Return to **Home** for **Continue Watching**. Clearing site data removes your progress. Signing in on another device won’t bring it over.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset=".github/assets/live-mobile.webp">
+    <img src=".github/assets/live.webp" width="100%" alt="Live events — Watch an event in progress or check the upcoming schedule.">
+  </picture>
+</p>
+
+Open [Live](https://the-goodfilms.onrender.com/live) to switch between **Live now**, **Upcoming** and **Past events**. Administrators can create events and add HLS or DASH streams at `/admin/live`.
+
+<p align="center">
+  <img src=".github/assets/divider-ticket.webp" width="440" alt="">
+</p>
+
+## Inside the app
+
+<details>
+<summary><strong>Desktop catalog and film details</strong></summary>
+
+<p align="center">
+  <img src=".github/assets/movies.webp" width="100%" alt="Popular movies and genre selector">
+  <img src=".github/assets/film.webp" width="100%" alt="Interstellar synopsis, cast and runtime">
+</p>
+
+</details>
+
+<details>
+<summary><strong>Mobile catalog and film details</strong></summary>
+
+<p align="center">
+  <img src=".github/assets/movies-mobile.webp" width="45%" alt="Movie shelves and genre filter on a phone">
+  <img src=".github/assets/film-mobile.webp" width="45%" alt="Interstellar details and watch controls on a phone">
 </p>
 
 </details>
 
 The previews use sample listings. The app gets catalog information and artwork from [TMDB](https://www.themoviedb.org/). Playback depends on available streaming sources.
 
-### Continue watching
-
-Return to **Home** to reopen a film or episode from **Continue Watching**. Progress stays in the current browser profile. Clearing site data removes it, and signing in on another device won’t bring it over.
-
-### Live events
-
-Open **Live** to switch between **Live now**, **Upcoming** and **Past events**. Administrators can create events and add HLS or DASH streams at `/admin/live`.
+<p align="center">
+  <img src=".github/assets/divider-projector.webp" width="440" alt="">
+</p>
 
 ## Local development
 
@@ -116,4 +164,10 @@ The React client fetches movie and series metadata directly from TMDB. The Expre
 
 For a local smoke test, sign in, search for a film, open its details and check the **Upcoming** tab under **Live**. An empty schedule is expected on a fresh database.
 
-<p align="center"><a href="https://the-goodfilms.onrender.com/"><strong>Open The Good Films</strong></a></p>
+<p align="center">
+  <img src=".github/assets/divider-popcorn.webp" width="440" alt="">
+</p>
+
+<p align="center">
+  <a href="https://the-goodfilms.onrender.com/"><img src=".github/assets/end-credits.webp" width="100%" alt="The credits roll. Another story awaits. Open The Good Films."></a>
+</p>
