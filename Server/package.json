@@ -1,12 +1,14 @@
 {
-  "name": "server",
+  "name": "the-goodfilms-server",
   "module": "src/index.ts",
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "prisma migrate deploy",
+    "dev": "bun --watch src/index.ts",
+    "build": "bun --bun run prisma generate",
     "start": "bun src/index.ts",
-    "postinstall": "prisma generate"
+    "db:validate": "bun --bun run prisma validate",
+    "db:migrate": "bun --bun run prisma migrate deploy"
   },
   "devDependencies": {
     "@types/bun": "latest",

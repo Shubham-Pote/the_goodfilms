@@ -6,7 +6,7 @@ import { FeaturedArtwork } from "@/components/FeaturedArtwork";
 import { PosterLink } from "@/components/PosterLink";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "../components/ui/button";
-import { TMDB_IMG, tmdbUrl, TMDB_API_KEY } from "@/lib/tmdb";
+import { TMDB_IMG, tmdbUrl } from "@/lib/tmdb";
 
 interface TMDBItem {
   id: number;
@@ -234,7 +234,7 @@ function ContinueWatchingRow() {
             const contentId = item.contentId || item.id;
             if (!contentId) return null;
 
-            const tmdbRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${contentId}?api_key=${TMDB_API_KEY}`);
+            const tmdbRes = await fetch(tmdbUrl(`/${tmdbType}/${contentId}`));
             if (!tmdbRes.ok) return null;
 
             const tmdbData = await tmdbRes.json();
@@ -352,7 +352,7 @@ function MovieRow({ title, endpoint, mediaType, showUnavailable }: { title: stri
       }
     }
 
-    const url = `https://api.themoviedb.org/3${endpoint}${endpoint.includes("?") ? "&" : "?"}api_key=${TMDB_API_KEY}`;
+    const url = tmdbUrl(endpoint);
     fetch(url, { signal: AbortSignal.timeout(10000) })
       .then((res) => res.json())
       .then((data) => {

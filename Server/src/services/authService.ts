@@ -2,8 +2,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { prisma } from "../db.js";
 import type { SignupInput, LoginInput } from "../schemas/index.js";
-
-const JWT_SECRET = process.env.JWT_SECRET || "supersecretkey";
+import { config } from "../config.js";
 
 export class AuthService {
   static async signup(data: SignupInput) {
@@ -24,7 +23,7 @@ export class AuthService {
       },
     });
 
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET);
+    const token = jwt.sign({ id: user.id, role: user.role }, config.JWT_SECRET);
     return { token, user: { id: user.id, username: user.username, role: user.role } };
   }
 
@@ -42,7 +41,7 @@ export class AuthService {
       throw new Error("Invalid credentials");
     }
 
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET);
+    const token = jwt.sign({ id: user.id, role: user.role }, config.JWT_SECRET);
     return { token, user: { id: user.id, username: user.username, role: user.role } };
   }
 }

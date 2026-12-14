@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 
-import { TMDB_API_KEY } from "@/lib/tmdb";
+import { tmdbUrl } from "@/lib/tmdb";
 import { apiUrl } from "../lib/api";
 
 const POPULAR_TAGLINES: Record<string, string> = {
@@ -192,7 +192,7 @@ export function DetailsPage() {
 
       if (!currentTitle) {
         console.log("[DetailsPage] TMDB details not loaded yet. Fetching fallback directly...");
-        const tmdbRes = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${TMDB_API_KEY}`);
+        const tmdbRes = await fetch(tmdbUrl(`/${type}/${id}`));
         if (tmdbRes.ok) {
           const tmdbData = await tmdbRes.json();
           currentTitle = tmdbData.title || tmdbData.name || "";
@@ -403,7 +403,7 @@ export function DetailsPage() {
     setDetails(null);
     setDetailsError(false);
     fetch(
-      `https://api.themoviedb.org/3/${type}/${id}?api_key=${TMDB_API_KEY}&append_to_response=seasons`,
+      tmdbUrl(`/${type}/${id}`, { append_to_response: "seasons" }),
       { signal: controller.signal },
     )
       .then((res) => {
@@ -425,7 +425,7 @@ export function DetailsPage() {
 
   useEffect(() => {
     if (!id || !type) return;
-    fetch(`https://api.themoviedb.org/3/${type}/${id}/credits?api_key=${TMDB_API_KEY}`)
+    fetch(tmdbUrl(`/${type}/${id}/credits`))
       .then((res) => res.json())
       .then((data) => {
         setCast(data?.cast || []);
@@ -463,7 +463,7 @@ export function DetailsPage() {
 
   useEffect(() => {
     if (!id || !type) return;
-    fetch(`https://api.themoviedb.org/3/${type}/${id}/similar?api_key=${TMDB_API_KEY}`)
+    fetch(tmdbUrl(`/${type}/${id}/similar`))
       .then((res) => res.json())
       .then((data) => {
         if (data?.results) {
@@ -476,7 +476,7 @@ export function DetailsPage() {
   useEffect(() => {
     if (!id || type !== "tv") return;
     setIsEpisodesLoading(true);
-    fetch(`https://api.themoviedb.org/3/tv/${id}/season/${season}?api_key=${TMDB_API_KEY}`)
+    fetch(tmdbUrl(`/tv/${id}/season/${season}`))
       .then((res) => res.json())
       .then((data) => {
         setEpisodes(data?.episodes || []);

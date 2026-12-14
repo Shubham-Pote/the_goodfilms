@@ -1,12 +1,5 @@
-# Server
+# The Good Films API
 
-Backend API for The Good Films.
+See the [local setup guide](../README.md#local-development) for configuration and the [checks](../README.md#checks) for verification.
 
-For full project overview and usage, see [../README.md](../README.md).
-
-Quick start:
-
-```bash
-bun install
-bun --hot src/index.ts
-```
+Run `bun run build` to generate Prisma Client. Apply migrations with `bun run db:migrate` before the first `bun run dev`.

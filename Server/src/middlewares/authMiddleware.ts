@@ -1,7 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-
-const JWT_SECRET = process.env.JWT_SECRET || "supersecretkey";
+import { config } from "../config.js";
 
 export interface AuthRequest extends Request {
   user?: { id: string, role: string };
@@ -17,7 +16,7 @@ export const authenticateToken = (req: AuthRequest, res: Response, next: NextFun
   }
 
   try {
-    const verified = jwt.verify(token, JWT_SECRET) as { id: string, role: string };
+    const verified = jwt.verify(token, config.JWT_SECRET) as { id: string, role: string };
     req.user = verified;
     next();
   } catch (err) {

@@ -1,3 +1,4 @@
+import { config } from "./config.js";
 import express from "express";
 import cors from "cors";
 import routes from "./routes/index.js";
@@ -10,7 +11,7 @@ app.use(express.json());
 // Set up routes under /api
 app.use("/api", routes);
 
-const PORT = process.env.PORT || 3001;
+const { PORT } = config;
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
