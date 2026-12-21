@@ -1,0 +1,9 @@
+# Local screenshots, review scripts, and generated browser artifacts.
+/.agents/MCP/
+/.agents/ReadmeArt/
+/Client/.playwright-mcp/
+
+# Local environment settings.
+/.env
+/.env.*
+!/.env.example
