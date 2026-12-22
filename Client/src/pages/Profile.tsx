@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, LogOut, Mail, Pencil } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiUrl, appUrl, readError } from "@/lib/api";
-import { authClient } from "@/lib/auth-client";
+import { apiUrl, readError } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import { UserAvatar } from "@/components/UserAvatar";
-import { GoogleMark } from "./Login";
 
 type ProfileUser = {
   id: string;
@@ -43,7 +41,8 @@ function NoticeText({ notice }: { notice: Notice }) {
 }
 
 export function Profile() {
-  const { signOut, refetch } = useAuth();
+  const { refetch } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -55,10 +54,7 @@ export function Profile() {
   const [detailsNotice, setDetailsNotice] = useState<Notice>(null);
   const [savingDetails, setSavingDetails] = useState(false);
 
-  const [emailInput, setEmailInput] = useState("");
-  const [showEmailForm, setShowEmailForm] = useState(false);
-  const [emailNotice, setEmailNotice] = useState<Notice>(null);
-  const [savingEmail, setSavingEmail] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState<Notice>(null);
 
   const applyProfile = useCallback((data: ProfileData) => {
     setProfile(data);
@@ -87,6 +83,23 @@ export function Profile() {
     void loadProfile();
   }, [loadProfile]);
 
+  useEffect(() => {
+    const outcome = searchParams.get("google");
+    if (!profile || !outcome) return;
+    const error = searchParams.get("error");
+    if (outcome === "linked" && profile.methods.googleConnected && !error) {
+      setGoogleNotice({ kind: "success", text: "Google is connected. You can use either sign-in method." });
+    } else {
+      setGoogleNotice({ kind: "error", text: error?.toLowerCase() === "account_already_linked_to_different_user"
+        ? "This Google account is already connected to another account. Choose a different Google account."
+        : "Google could not be connected. Please try again." });
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("google");
+    next.delete("error");
+    setSearchParams(next, { replace: true });
+  }, [profile, searchParams, setSearchParams]);
+
   async function saveDetails(event: React.FormEvent) {
     event.preventDefault();
     setDetailsNotice(null);
@@ -113,23 +126,6 @@ export function Profile() {
     }
   }
 
-  async function saveEmail(event: React.FormEvent) {
-    event.preventDefault();
-    setEmailNotice(null);
-    setSavingEmail(true);
-    try {
-      const { error } = await authClient.changeEmail({ newEmail: emailInput, callbackURL: appUrl("/profile") });
-      if (error) throw new Error(error.message || "Could not start the email change. Please try again.");
-      setEmailNotice({ kind: "success", text: `We sent a verification link to ${emailInput}. Open it to finish adding your email.` });
-      setEmailInput("");
-      setShowEmailForm(false);
-    } catch (err) {
-      setEmailNotice({ kind: "error", text: err instanceof TypeError ? "Couldn't reach the account service. Please try again." : err instanceof Error ? err.message : "Could not start the email change." });
-    } finally {
-      setSavingEmail(false);
-    }
-  }
-
   if (loading && !profile) {
     return (
       <main className="profile-page site-wrap" aria-busy="true">
@@ -152,33 +148,24 @@ export function Profile() {
 
   if (!profile) return null;
 
-  const { user, methods } = profile;
+  const { user } = profile;
   const displayUsername = user.displayUsername || user.username;
-  const googleSignIn = methods.googleConnected && (!methods.hasPassword || authClient.getLastUsedLoginMethod() === "google");
+  const joined = new Date(user.createdAt);
+  const memberSince = Number.isNaN(joined.getTime()) ? null : joined.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
   return (
     <main className="profile-page site-wrap">
-      <Link to="/" className="profile-back"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
-
-      <section className="profile-card profile-hero" aria-labelledby="profile-name">
-        <UserAvatar user={{ name: user.name, username: displayUsername, image: user.profilePicture }} size={76} />
+      <section className="profile-card profile-identity" aria-labelledby="profile-name">
+      <div className="profile-hero">
+        <UserAvatar user={{ name: user.name, username: displayUsername, image: user.profilePicture }} size={104} />
         <div className="profile-hero-copy">
-          <p className="eyebrow">Your account</p>
           <h1 id="profile-name">{user.name}</h1>
           <p className="profile-meta">
             {displayUsername && <span>@{displayUsername}</span>}
-            {googleSignIn && <span className="profile-google" role="img" aria-label="Signed in with Google"><GoogleMark /></span>}
             {user.role === "ADMIN" && <span className="profile-role profile-role-admin">Administrator</span>}
           </p>
         </div>
-        <Button className="profile-signout" size="sm" variant="outline" type="button" onClick={() => void signOut().then(() => { window.location.assign("/login"); })}>
-          <LogOut size={16} aria-hidden="true" /> Sign out
-        </Button>
-      </section>
-
-      <section className="profile-card" aria-labelledby="profile-details-heading">
-        <div className="profile-card-heading">
-          <h2 id="profile-details-heading">Profile details</h2>
+        <div className="profile-actions">
           <Dialog open={showDetailsForm} onOpenChange={(open) => {
             setShowDetailsForm(open);
             if (open) {
@@ -189,7 +176,7 @@ export function Profile() {
             }
           }}>
             <DialogTrigger asChild>
-              <Button variant="outline" size="sm" type="button"><Pencil size={14} aria-hidden="true" /> Edit profile</Button>
+              <Button className="profile-edit" size="sm" type="button"><Pencil size={14} aria-hidden="true" /> Edit profile</Button>
             </DialogTrigger>
             <DialogContent>
               <DialogTitle>Edit profile</DialogTitle>
@@ -226,43 +213,20 @@ export function Profile() {
             </DialogContent>
           </Dialog>
         </div>
+      </div>
+      <div className="profile-content">
         {!showDetailsForm && <NoticeText notice={detailsNotice} />}
+        <NoticeText notice={googleNotice} />
+        <div className="profile-about">
+          <h2>About</h2>
+          <p className={user.description ? "" : "profile-empty"}>{user.description || "Tell us a little about yourself and the films you love."}</p>
+        </div>
         <dl className="profile-overview">
-          <div>
-            <dt>About</dt>
-            <dd>{user.description || "Add a little about yourself."}</dd>
-          </div>
-          <div>
-            <dt>Gender</dt>
-            <dd>{user.gender || "Not specified"}</dd>
-          </div>
+          {memberSince && <div><dt>Member since</dt><dd>{memberSince}</dd></div>}
+          <div><dt>Gender</dt><dd>{user.gender || "Not specified"}</dd></div>
           {user.email && <div><dt>Email</dt><dd>{user.email}</dd></div>}
         </dl>
-        {methods.hasPassword && !googleSignIn && !user.email && (
-          <div className="profile-email-action">
-            {!showEmailForm && <NoticeText notice={emailNotice} />}
-            <Dialog open={showEmailForm} onOpenChange={(open) => {
-              setShowEmailForm(open);
-              if (open) setEmailNotice(null);
-            }}>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm" type="button"><Mail size={16} aria-hidden="true" /> Add email</Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-sm">
-                <DialogTitle>Add email</DialogTitle>
-                <DialogDescription>Add a recovery email to your account.</DialogDescription>
-                <form onSubmit={saveEmail} className="profile-form" aria-busy={savingEmail}>
-                  <NoticeText notice={emailNotice} />
-                  <div className="profile-field">
-                    <Label htmlFor="new-email">Email address</Label>
-                    <Input id="new-email" type="email" autoComplete="email" value={emailInput} onChange={(event) => setEmailInput(event.target.value)} required />
-                  </div>
-                  <Button type="submit" disabled={savingEmail}>{savingEmail ? "Sending…" : "Send verification link"}</Button>
-                </form>
-              </DialogContent>
-            </Dialog>
-          </div>
-        )}
+      </div>
       </section>
     </main>
   );

@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Menu, Search, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search, UserRound } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
 import { Brand } from "./Brand";
 import { SearchOverlay } from "./SearchOverlay";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
 import { useAuth } from "./AuthProvider";
 import { UserAvatar } from "./UserAvatar";
+import { authClient } from "@/lib/auth-client";
+import { appUrl } from "@/lib/api";
+import { GoogleMark } from "../pages/Login";
 
 const destinations = [
   { label: "Home", path: "/" },
@@ -19,6 +23,10 @@ const destinations = [
 export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
+  const [connectingGoogle, setConnectingGoogle] = useState(false);
+  const [accountError, setAccountError] = useState("");
   const searchButton = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -26,6 +34,7 @@ export function Header() {
 
   const logout = async () => {
     setMenuOpen(false);
+    setAccountOpen(false);
     try {
       await signOut();
     } finally {
@@ -34,15 +43,47 @@ export function Header() {
   };
 
   useEffect(() => {
+    if (!accountOpen || !user?.id) return;
+    let active = true;
+    setGoogleConnected(null);
+    setAccountError("");
+    void authClient.listAccounts().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) setAccountError("Could not check your Google connection.");
+      else setGoogleConnected(data.some((account) => account.providerId === "google"));
+    }).catch(() => {
+      if (active) setAccountError("Could not check your Google connection.");
+    });
+    return () => { active = false; };
+  }, [accountOpen, user?.id]);
+
+  async function connectGoogle() {
+    setAccountError("");
+    setConnectingGoogle(true);
+    try {
+      const { error, data } = await authClient.linkSocial({
+        provider: "google",
+        callbackURL: appUrl("/profile?google=linked"),
+        errorCallbackURL: appUrl("/profile?google=error"),
+      });
+      if (error) throw new Error(error.message || "Could not connect Google.");
+      if (!data?.redirect) window.location.assign(appUrl("/profile?google=linked"));
+    } catch (error) {
+      setAccountError(error instanceof Error ? error.message : "Could not connect Google.");
+      setConnectingGoogle(false);
+    }
+  }
+
+  useEffect(() => {
     const openSearch = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey || menuOpen || searchOpen) return;
+      if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey || menuOpen || searchOpen || accountOpen) return;
       if ((event.target as HTMLElement)?.closest("input, textarea, select, [contenteditable]")) return;
       event.preventDefault();
       setSearchOpen(true);
     };
     window.addEventListener("keydown", openSearch);
     return () => window.removeEventListener("keydown", openSearch);
-  }, [menuOpen, searchOpen]);
+  }, [menuOpen, searchOpen, accountOpen]);
 
   const links = user?.role === "ADMIN"
     ? [...destinations, { label: "Live Admin", path: "/admin/live" }]
@@ -69,10 +110,30 @@ export function Header() {
               <Search size={17} /><span>Search</span><kbd>/</kbd>
             </Button>
             {user ? (
-              <Link to="/profile" className="desktop-account profile-trigger" aria-label={`Open ${displayName}'s profile`}>
-                <UserAvatar user={user} size={32} />
-                <span className="account-name">{displayName}</span>
-              </Link>
+              <DropdownMenu.Root open={accountOpen} onOpenChange={setAccountOpen}>
+                <DropdownMenu.Trigger className="profile-trigger" aria-label={`Account menu for ${displayName}`}>
+                  <UserAvatar user={user} size={32} />
+                  <span className="account-name">{displayName}</span>
+                  <ChevronDown className="account-chevron" size={14} aria-hidden="true" />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content className="account-dropdown" align="end" sideOffset={10} collisionPadding={12}>
+                    <DropdownMenu.Item className="account-dropdown-item" asChild>
+                      <Link to="/profile"><UserRound size={17} /> Profile</Link>
+                    </DropdownMenu.Item>
+                    {googleConnected !== true && (
+                      <DropdownMenu.Item className="account-dropdown-item" disabled={googleConnected === null || connectingGoogle} onSelect={(event) => { event.preventDefault(); void connectGoogle(); }}>
+                        <GoogleMark /> {connectingGoogle ? "Opening Google…" : "Connect Google"}
+                      </DropdownMenu.Item>
+                    )}
+                    <DropdownMenu.Separator className="account-dropdown-separator" />
+                    <DropdownMenu.Item className="account-dropdown-item account-logout" onSelect={() => void logout()}>
+                      <LogOut size={17} /> Sign out
+                    </DropdownMenu.Item>
+                    {accountError && <p className="account-dropdown-error" role="alert">{accountError}</p>}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
             ) : (
               <Button variant="ghost" className="desktop-account" asChild><Link to="/login">Sign in</Link></Button>
             )}
@@ -83,25 +144,7 @@ export function Header() {
               <SheetContent className="mobile-sheet" aria-describedby={undefined}>
                 <SheetTitle>Explore</SheetTitle>
                 <nav aria-label="Main navigation">{navigation}</nav>
-                <div className="mobile-account">
-                  {user ? (
-                    <>
-                      <div className="mobile-account-id">
-                        <UserAvatar user={user} size={38} />
-                        <span>
-                          <strong>{displayName}</strong>
-                          {user.username && <small>@{user.username}</small>}
-                        </span>
-                      </div>
-                      <div className="mobile-account-actions">
-                        <Button variant="outline" asChild>
-                          <Link to="/profile" onClick={() => setMenuOpen(false)}><UserRound size={16} /> Profile</Link>
-                        </Button>
-                        <Button variant="outline" onClick={() => void logout()}><LogOut size={16} />Sign out</Button>
-                      </div>
-                    </>
-                  ) : <Button asChild><Link to="/login" onClick={() => setMenuOpen(false)}>Sign in</Link></Button>}
-                </div>
+                {!user && <div className="mobile-account"><Button asChild><Link to="/login" onClick={() => setMenuOpen(false)}>Sign in</Link></Button></div>}
               </SheetContent>
             </Sheet>
           </div>

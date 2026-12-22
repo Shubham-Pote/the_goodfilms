@@ -9,7 +9,7 @@ import { AuthLayout, GoogleSignInButton } from "./Login";
 /**
  * Username-only accounts keep working without an inbox. The reserved
  * .invalid domain can never receive mail and is flagged by the API as a
- * placeholder; users can add a real email later from Profile.
+ * placeholder; users can connect Google later from Profile.
  */
 function placeholderEmail(username: string): string {
   const suffix = typeof crypto !== "undefined" && "randomUUID" in crypto
