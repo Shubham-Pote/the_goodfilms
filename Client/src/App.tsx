@@ -1,4 +1,5 @@
 import "./index.css";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
@@ -12,6 +13,7 @@ import { LivePlayerPage } from "./pages/LivePlayerPage";
 import { LiveAdminPage } from "./pages/LiveAdminPage";
 import { Profile } from "./pages/Profile";
 import { AuthProvider, useAuth } from "./components/AuthProvider";
+import { OpeningSequence } from "./components/OpeningSequence";
 import { Button } from "./components/ui/button";
 
 function SessionGate({ children }: { children: React.ReactNode }) {
@@ -19,11 +21,8 @@ function SessionGate({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   if (isPending) {
-    return (
-      <main className="session-gate" aria-busy="true">
-        <p>Checking your session…</p>
-      </main>
-    );
+    // The opening sequence covers the screen while the session resolves.
+    return <main className="session-gate" aria-busy="true" />;
   }
 
   if (!user) {
@@ -49,11 +48,8 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   if (isPending) {
-    return (
-      <main className="session-gate" aria-busy="true">
-        <p>Checking your session…</p>
-      </main>
-    );
+    // The opening sequence covers the screen while the session resolves.
+    return <main className="session-gate" aria-busy="true" />;
   }
 
   if (user) {
@@ -66,11 +62,21 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 
 function AppLayout() {
   const location = useLocation();
+  const { isPending } = useAuth();
+  const [introComplete, setIntroComplete] = useState(false);
   // Hide header on player page (fullscreen experience)
   const isPlayerPage = location.pathname.startsWith("/play/");
   const isLivePlayerPage = location.pathname.startsWith("/live/") && location.pathname !== "/live";
   const isAuthPage = location.pathname === "/login" || location.pathname === "/signup";
   const isDetailPage = location.pathname.startsWith("/title/");
+
+  // Keep the page still while the opening sequence is on screen.
+  useEffect(() => {
+    if (introComplete) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [introComplete]);
 
   return (
     <div className="app-shell">
@@ -88,6 +94,7 @@ function AppLayout() {
         <Route path="/" element={<SessionGate><Landing /></SessionGate>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {!introComplete && <OpeningSequence active={!isPending} onExited={() => setIntroComplete(true)} />}
     </div>
   );
 }
