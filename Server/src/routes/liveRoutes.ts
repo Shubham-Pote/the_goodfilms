@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authenticateToken, isAdmin } from "../middlewares/authMiddleware.js";
+import { authenticateSession, isAdmin } from "../middlewares/authMiddleware.js";
 import {
   getLiveEvents,
   getLiveEvent,
@@ -12,18 +12,17 @@ import {
 
 const router = Router();
 
-// Public routes (though might need simple auth depending on requirements, let's keep them public or just authenticateToken)
-// Assuming we want only registered users to see live streams:
-router.get("/", authenticateToken, getLiveEvents);
-router.get("/:id", authenticateToken, getLiveEvent);
+// Registered users only:
+router.get("/", authenticateSession, getLiveEvents);
+router.get("/:id", authenticateSession, getLiveEvent);
 
 // Admin only routes
-router.post("/", authenticateToken, isAdmin, createLiveEvent);
-router.put("/:id", authenticateToken, isAdmin, updateLiveEvent);
-router.delete("/:id", authenticateToken, isAdmin, deleteLiveEvent);
+router.post("/", authenticateSession, isAdmin, createLiveEvent);
+router.put("/:id", authenticateSession, isAdmin, updateLiveEvent);
+router.delete("/:id", authenticateSession, isAdmin, deleteLiveEvent);
 
 // Streams
-router.post("/:eventId/streams", authenticateToken, isAdmin, addStreamToEvent);
-router.delete("/streams/:streamId", authenticateToken, isAdmin, deleteStream);
+router.post("/:eventId/streams", authenticateSession, isAdmin, addStreamToEvent);
+router.delete("/streams/:streamId", authenticateSession, isAdmin, deleteStream);
 
 export default router;

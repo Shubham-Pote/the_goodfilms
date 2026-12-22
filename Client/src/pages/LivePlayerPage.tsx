@@ -42,11 +42,8 @@ export function LivePlayerPage() {
   useEffect(() => {
     const fetchEvent = async () => {
       try {
-        const token = localStorage.getItem("token");
         const res = await fetch(apiUrl(`/api/live/${id}`), {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+          credentials: "include",
         });
         if (!res.ok) throw new Error("Event not found");
         

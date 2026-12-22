@@ -1,33 +1,47 @@
 import type { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import { config } from "../config.js";
+import { fromNodeHeaders } from "better-auth/node";
+import { auth } from "../auth.js";
 
 export interface AuthRequest extends Request {
-  user?: { id: string, role: string };
+  user?: {
+    id: string;
+    role: string;
+    username?: string | null;
+  };
 }
 
-export const authenticateToken = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-
-  if (!token) {
-     res.status(401).json({ error: "Access denied, no token provided" });
-     return;
-  }
-
+/**
+ * Resolves the Better Auth session from the request cookie and exposes the
+ * authoritative user id and role. Browser-supplied roles or old JWTs are
+ * never trusted.
+ */
+export const authenticateSession = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const verified = jwt.verify(token, config.JWT_SECRET) as { id: string, role: string };
-    req.user = verified;
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
+
+    if (!session) {
+      res.status(401).json({ error: "Access denied, no active session" });
+      return;
+    }
+
+    req.user = {
+      id: session.user.id,
+      role: session.user.role ?? "USER",
+      username: session.user.username ?? null,
+    };
     next();
-  } catch (err) {
-    res.status(403).json({ error: "Invalid token" });
+  } catch (error) {
+    console.error("Session lookup failed", error);
+    res.status(401).json({ error: "Access denied, invalid session" });
   }
 };
 
 export const isAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
   if (req.user?.role !== "ADMIN") {
-     res.status(403).json({ error: "Access denied. Admins only." });
-     return;
+    res.status(403).json({ error: "Access denied. Admins only." });
+    return;
   }
   next();
 };

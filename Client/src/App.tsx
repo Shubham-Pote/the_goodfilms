@@ -10,14 +10,59 @@ import { Header } from "./components/Header";
 import { LivePage } from "./pages/LivePage";
 import { LivePlayerPage } from "./pages/LivePlayerPage";
 import { LiveAdminPage } from "./pages/LiveAdminPage";
+import { Profile } from "./pages/Profile";
+import { AuthProvider, useAuth } from "./components/AuthProvider";
+import { Button } from "./components/ui/button";
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const token = localStorage.getItem("token");
-  if (!token) {
-    return <Navigate to="/login" replace />;
+function SessionGate({ children }: { children: React.ReactNode }) {
+  const { user, isPending, error, refetch } = useAuth();
+  const location = useLocation();
+
+  if (isPending) {
+    return (
+      <main className="session-gate" aria-busy="true">
+        <p>Checking your session…</p>
+      </main>
+    );
   }
+
+  if (error) {
+    return (
+      <main className="session-gate" role="alert">
+        <h1>We couldn’t check your session</h1>
+        <p>{error}</p>
+        <Button type="button" onClick={() => void refetch()}>Try again</Button>
+      </main>
+    );
+  }
+
+  if (!user) {
+    const from = `${location.pathname}${location.search}`;
+    return <Navigate to="/login" replace state={{ from }} />;
+  }
+
   return <>{children}</>;
-};
+}
+
+function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
+  const { user, isPending } = useAuth();
+  const location = useLocation();
+
+  if (isPending) {
+    return (
+      <main className="session-gate" aria-busy="true">
+        <p>Checking your session…</p>
+      </main>
+    );
+  }
+
+  if (user) {
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from && from.startsWith("/") && !from.startsWith("//") ? from : "/"} replace />;
+  }
+
+  return <>{children}</>;
+}
 
 function AppLayout() {
   const location = useLocation();
@@ -31,15 +76,17 @@ function AppLayout() {
     <div className="app-shell">
       {!isPlayerPage && !isLivePlayerPage && !isAuthPage && !isDetailPage && <Header />}
       <Routes>
-        <Route path="/title/:type/:id" element={<ProtectedRoute><DetailsPage /></ProtectedRoute>} />
-        <Route path="/play/:type/:id" element={<ProtectedRoute><PlayerPage /></ProtectedRoute>} />
-        <Route path="/search" element={<ProtectedRoute><SearchPage /></ProtectedRoute>} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<SignUp />} />
-        <Route path="/live" element={<ProtectedRoute><LivePage /></ProtectedRoute>} />
-        <Route path="/live/:id" element={<ProtectedRoute><LivePlayerPage /></ProtectedRoute>} />
-        <Route path="/admin/live" element={<ProtectedRoute><LiveAdminPage /></ProtectedRoute>} />
-        <Route path="/" element={<ProtectedRoute><Landing /></ProtectedRoute>} />
+        <Route path="/title/:type/:id" element={<SessionGate><DetailsPage /></SessionGate>} />
+        <Route path="/play/:type/:id" element={<SessionGate><PlayerPage /></SessionGate>} />
+        <Route path="/search" element={<SessionGate><SearchPage /></SessionGate>} />
+        <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
+        <Route path="/signup" element={<PublicOnlyRoute><SignUp /></PublicOnlyRoute>} />
+        <Route path="/profile" element={<SessionGate><Profile /></SessionGate>} />
+        <Route path="/live" element={<SessionGate><LivePage /></SessionGate>} />
+        <Route path="/live/:id" element={<SessionGate><LivePlayerPage /></SessionGate>} />
+        <Route path="/admin/live" element={<SessionGate><LiveAdminPage /></SessionGate>} />
+        <Route path="/" element={<SessionGate><Landing /></SessionGate>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
   );
@@ -48,7 +95,9 @@ function AppLayout() {
 export function App() {
   return (
     <BrowserRouter>
-      <AppLayout />
+      <AuthProvider>
+        <AppLayout />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

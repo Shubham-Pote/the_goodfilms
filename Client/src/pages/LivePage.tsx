@@ -30,7 +30,7 @@ export function LivePage() {
     const controller = new AbortController();
     fetch(apiUrl("/api/live"), {
       signal: controller.signal,
-      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      credentials: "include",
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("Live events unavailable");
