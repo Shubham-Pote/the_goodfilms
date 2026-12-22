@@ -11,10 +11,100 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Manrope:wght@400..800&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Round">
   <script type="module" src="/src/frontend.tsx" async></script>
+  <style>
+    /* Critical boot styles: paint the opening frame before any bundle loads. */
+    html, body { margin: 0; min-height: 100%; background-color: #0d121b; }
+    .boot-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: grid;
+      place-items: center;
+      background-color: #0d121b;
+      background-image: radial-gradient(ellipse at 50% 44%, #e5f78814 0%, transparent 60%);
+    }
+    .boot-stage { display: grid; justify-items: center; gap: clamp(18px, 3vh, 28px); padding: 24px; }
+    .boot-mark {
+      width: clamp(78px, 10vw, 102px);
+      aspect-ratio: 1;
+      border-radius: 22%;
+      display: grid;
+      place-items: center;
+      background: #e5f788;
+      color: #151d0b;
+      box-shadow: 0 30px 70px -30px #e5f78880, 0 0 0 1px #e5f7881f;
+      animation: boot-mark-in .6s cubic-bezier(.2, .7, .3, 1) both;
+    }
+    .boot-clap { width: 62%; height: auto; overflow: visible; }
+    .boot-wordmark {
+      margin: 0;
+      font: 700 clamp(19px, 2.4vw, 26px)/1 "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+      letter-spacing: .24em;
+      text-indent: .24em;
+      text-transform: uppercase;
+      color: #f1f3f8;
+      animation: boot-fade-in .6s .15s both;
+    }
+    .boot-progress {
+      position: relative;
+      width: clamp(150px, 19vw, 210px);
+      height: 2px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e5f78829;
+      animation: boot-fade-in .6s .25s both;
+    }
+    .boot-progress span {
+      position: absolute;
+      inset-block: 0;
+      left: 0;
+      width: 42%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, transparent, #e5f788 55%, #e5f788);
+      box-shadow: 0 0 12px #e5f78899;
+      animation: boot-sweep 1.15s ease-in-out infinite;
+    }
+    @keyframes boot-sweep { from { transform: translateX(-110%); } to { transform: translateX(265%); } }
+    @keyframes boot-mark-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+    @keyframes boot-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .boot-mark, .boot-wordmark, .boot-progress { animation: none; }
+      .boot-progress span { animation: none; transform: translateX(60%); }
+    }
+  </style>
 </head>
 
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <!-- Boot splash: replaced by React on mount, so it covers the first byte. -->
+    <div class="boot-splash" role="status" aria-label="Loading The Good Films">
+      <div class="boot-stage">
+        <div class="boot-mark">
+          <svg class="boot-clap" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <rect x="7" y="25" width="34" height="15" rx="3" fill="currentColor" />
+            <g stroke="#e5f788" stroke-width="1.8" stroke-linecap="round">
+              <path d="M15 25.5 10.5 32.5" />
+              <path d="M24 25.5 19.5 32.5" />
+              <path d="M33 25.5 28.5 32.5" />
+              <path d="M42 25.5 37.5 32.5" />
+            </g>
+            <g>
+              <rect x="7" y="16" width="34" height="7" rx="2" fill="currentColor" />
+              <g stroke="#e5f788" stroke-width="1.8" stroke-linecap="round">
+                <path d="M15 16.5 10.5 22.5" />
+                <path d="M24 16.5 19.5 22.5" />
+                <path d="M33 16.5 28.5 22.5" />
+                <path d="M42 16.5 37.5 22.5" />
+              </g>
+            </g>
+            <circle cx="9" cy="24" r="1.6" fill="#e5f788" />
+          </svg>
+        </div>
+        <p class="boot-wordmark">The Good Films</p>
+        <div class="boot-progress"><span></span></div>
+      </div>
+    </div>
+  </div>
 </body>
 
 </html>

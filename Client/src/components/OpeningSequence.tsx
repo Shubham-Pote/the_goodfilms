@@ -58,18 +58,14 @@ export function OpeningSequence({ active, onExited }: OpeningSequenceProps) {
       const progress = progressRef.current;
       const sweep = sweepRef.current;
 
+      // The static boot splash already painted this frame, so the handoff is a
+      // gentle settle instead of a re-entrance from zero.
       if (!reducedMotion) {
         entranceRef.current = gsap
           .timeline({ defaults: { ease: "power3.out" } })
-          .fromTo(rootRef.current, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power1.out" })
-          .fromTo(mark, { opacity: 0, scale: 0.82, y: 10 }, { opacity: 1, scale: 1, y: 0, duration: 0.65 }, 0.08)
-          .fromTo(wordmark, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5 }, 0.3)
-          .fromTo(
-            progress,
-            { opacity: 0, scaleX: 0.7 },
-            { opacity: 1, scaleX: 1, duration: 0.4, transformOrigin: "center", ease: "power2.out" },
-            0.28,
-          );
+          .fromTo(mark, { scale: 1.05 }, { scale: 1, duration: 0.7 })
+          .fromTo(wordmark, { y: 5 }, { y: 0, duration: 0.5 }, 0.05)
+          .fromTo(progress, { scaleX: 0.9 }, { scaleX: 1, duration: 0.5, transformOrigin: "center" }, 0.1);
       }
 
       if (!reducedMotion && arm && mark) {
