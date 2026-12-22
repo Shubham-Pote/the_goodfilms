@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, KeyRound, Link2, LogOut, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, LogOut, Mail, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiUrl, appUrl, readError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { useAuth } from "@/components/AuthProvider";
 import { UserAvatar } from "@/components/UserAvatar";
+import { GoogleMark } from "./Login";
 
 type ProfileUser = {
   id: string;
@@ -49,6 +51,7 @@ export function Profile() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [gender, setGender] = useState("");
+  const [showDetailsForm, setShowDetailsForm] = useState(false);
   const [detailsNotice, setDetailsNotice] = useState<Notice>(null);
   const [savingDetails, setSavingDetails] = useState(false);
 
@@ -56,15 +59,6 @@ export function Profile() {
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [emailNotice, setEmailNotice] = useState<Notice>(null);
   const [savingEmail, setSavingEmail] = useState(false);
-
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [passwordNotice, setPasswordNotice] = useState<Notice>(null);
-  const [savingPassword, setSavingPassword] = useState(false);
-
-  const [linking, setLinking] = useState(false);
-  const [linkNotice, setLinkNotice] = useState<Notice>(null);
 
   const applyProfile = useCallback((data: ProfileData) => {
     setProfile(data);
@@ -110,6 +104,7 @@ export function Profile() {
       setName(data.user.name ?? "");
       setDescription(data.user.description ?? "");
       setDetailsNotice({ kind: "success", text: "Profile updated." });
+      setShowDetailsForm(false);
       await refetch();
     } catch (err) {
       setDetailsNotice({ kind: "error", text: err instanceof TypeError ? "Couldn't reach the profile service. Please try again." : err instanceof Error ? err.message : "Could not save your profile." });
@@ -132,36 +127,6 @@ export function Profile() {
       setEmailNotice({ kind: "error", text: err instanceof TypeError ? "Couldn't reach the account service. Please try again." : err instanceof Error ? err.message : "Could not start the email change." });
     } finally {
       setSavingEmail(false);
-    }
-  }
-
-  async function changePassword(event: React.FormEvent) {
-    event.preventDefault();
-    setPasswordNotice(null);
-    setSavingPassword(true);
-    try {
-      const { error } = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
-      if (error) throw new Error(error.message || "Could not change your password.");
-      setPasswordNotice({ kind: "success", text: "Password updated. Other devices have been signed out." });
-      setCurrentPassword("");
-      setNewPassword("");
-      setShowPasswordForm(false);
-    } catch (err) {
-      setPasswordNotice({ kind: "error", text: err instanceof TypeError ? "Couldn't reach the account service. Please try again." : err instanceof Error ? err.message : "Could not change your password." });
-    } finally {
-      setSavingPassword(false);
-    }
-  }
-
-  async function connectGoogle() {
-    setLinkNotice(null);
-    setLinking(true);
-    try {
-      const { error } = await authClient.linkSocial({ provider: "google", callbackURL: appUrl("/profile") });
-      if (error) throw new Error(error.message || "Could not connect Google.");
-    } catch (err) {
-      setLinkNotice({ kind: "error", text: err instanceof Error ? err.message : "Could not connect Google." });
-      setLinking(false);
     }
   }
 
@@ -189,6 +154,7 @@ export function Profile() {
 
   const { user, methods } = profile;
   const displayUsername = user.displayUsername || user.username;
+  const googleSignIn = methods.googleConnected && (!methods.hasPassword || authClient.getLastUsedLoginMethod() === "google");
 
   return (
     <main className="profile-page site-wrap">
@@ -201,148 +167,103 @@ export function Profile() {
           <h1 id="profile-name">{user.name}</h1>
           <p className="profile-meta">
             {displayUsername && <span>@{displayUsername}</span>}
-            <span className={user.role === "ADMIN" ? "profile-role profile-role-admin" : "profile-role"}>
-              {user.role === "ADMIN" ? "Administrator" : "Member"}
-            </span>
+            {googleSignIn && <span className="profile-google" role="img" aria-label="Signed in with Google"><GoogleMark /></span>}
+            {user.role === "ADMIN" && <span className="profile-role profile-role-admin">Administrator</span>}
           </p>
         </div>
+        <Button className="profile-signout" size="sm" variant="outline" type="button" onClick={() => void signOut().then(() => { window.location.assign("/login"); })}>
+          <LogOut size={16} aria-hidden="true" /> Sign out
+        </Button>
       </section>
 
-      <div className="profile-grid">
-        <section className="profile-card" aria-labelledby="profile-details-heading">
+      <section className="profile-card" aria-labelledby="profile-details-heading">
+        <div className="profile-card-heading">
           <h2 id="profile-details-heading">Profile details</h2>
-          <form onSubmit={saveDetails} className="profile-form" aria-busy={savingDetails}>
-            <NoticeText notice={detailsNotice} />
-            <div className="profile-field">
-              <Label htmlFor="profile-display-name">Display name</Label>
-              <Input id="profile-display-name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={60} required autoComplete="name" />
-            </div>
-            <div className="profile-field">
-              <Label htmlFor="profile-description">About you</Label>
-              <textarea
-                id="profile-description"
-                className="profile-textarea"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                maxLength={500}
-                rows={4}
-                placeholder="Tell other film fans what you love watching."
-              />
-              <small>{description.length}/500</small>
-            </div>
-            <div className="profile-field">
-              <Label htmlFor="profile-gender">Gender</Label>
-              <select id="profile-gender" value={gender} onChange={(event) => setGender(event.target.value)} className="profile-select">
-                <option value="">Prefer not to say</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-              </select>
-            </div>
-            <Button type="submit" disabled={savingDetails}>{savingDetails ? "Saving…" : "Save changes"}</Button>
-          </form>
-        </section>
-
-        <div className="profile-side">
-          <section className="profile-card" aria-labelledby="profile-methods-heading">
-            <h2 id="profile-methods-heading">Sign-in methods</h2>
-
-            <div className="method-row">
-              <div className="method-icon"><KeyRound size={18} aria-hidden="true" /></div>
-              <div className="method-copy">
-                <strong>Password</strong>
-                <span>{methods.hasPassword ? "Use your username and password to sign in." : "No password set. You can sign in with Google."}</span>
-              </div>
-              <span className={methods.hasPassword ? "method-badge method-badge-on" : "method-badge"}>
-                {methods.hasPassword && <Check size={13} aria-hidden="true" />}
-                {methods.hasPassword ? "Set" : "Not set"}
-              </span>
-            </div>
-
-            {methods.hasPassword && (
-              <>
-                <Button variant="outline" type="button" onClick={() => setShowPasswordForm((open) => !open)} aria-expanded={showPasswordForm}>
-                  {showPasswordForm ? "Cancel" : "Change password"}
-                </Button>
-                {showPasswordForm && (
-                  <form onSubmit={changePassword} className="profile-form profile-subform" aria-busy={savingPassword}>
-                    <NoticeText notice={passwordNotice} />
-                    <div className="profile-field">
-                      <Label htmlFor="current-password">Current password</Label>
-                      <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
-                    </div>
-                    <div className="profile-field">
-                      <Label htmlFor="new-password">New password</Label>
-                      <Input id="new-password" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={6} required />
-                    </div>
-                    <Button type="submit" disabled={savingPassword}>{savingPassword ? "Updating…" : "Update password"}</Button>
-                  </form>
-                )}
-                {!showPasswordForm && <NoticeText notice={passwordNotice} />}
-              </>
-            )}
-
-            <hr className="profile-rule" />
-
-            <div className="method-row">
-              <div className="method-icon"><Link2 size={18} aria-hidden="true" /></div>
-              <div className="method-copy">
-                <strong>Google</strong>
-                <span>{methods.googleConnected ? "You can sign in to this account with Google." : "Connect Google to sign in without typing your password."}</span>
-              </div>
-              <span className={methods.googleConnected ? "method-badge method-badge-on" : "method-badge"}>
-                {methods.googleConnected && <Check size={13} aria-hidden="true" />}
-                {methods.googleConnected ? "Connected" : "Not connected"}
-              </span>
-            </div>
-            {!methods.googleConnected && (
-              <Button variant="outline" type="button" onClick={() => void connectGoogle()} disabled={linking}>
-                {linking ? "Opening Google…" : "Connect Google"}
-              </Button>
-            )}
-            <NoticeText notice={linkNotice} />
-          </section>
-
-          <section className="profile-card" aria-labelledby="profile-email-heading">
-            <h2 id="profile-email-heading">Email</h2>
-            <div className="method-row">
-              <div className="method-icon"><Mail size={18} aria-hidden="true" /></div>
-              <div className="method-copy">
-                <strong>{user.email ?? "No email added"}</strong>
-                <span>
-                  {user.email
-                    ? user.emailVerified ? "Verified email address." : "Email added, not verified yet."
-                    : "This account was created with a username. Add an email to use account recovery."}
-                </span>
-              </div>
-            </div>
-            <NoticeText notice={emailNotice} />
-            {!showEmailForm ? (
-              <Button variant="outline" type="button" onClick={() => setShowEmailForm(true)}>
-                {user.email ? "Change email" : "Add email"}
-              </Button>
-            ) : (
-              <form onSubmit={saveEmail} className="profile-form profile-subform" aria-busy={savingEmail}>
+          <Dialog open={showDetailsForm} onOpenChange={(open) => {
+            setShowDetailsForm(open);
+            if (open) {
+              setName(user.name);
+              setDescription(user.description ?? "");
+              setGender(user.gender ?? "");
+              setDetailsNotice(null);
+            }
+          }}>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="sm" type="button"><Pencil size={14} aria-hidden="true" /> Edit profile</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogTitle>Edit profile</DialogTitle>
+              <DialogDescription>Update your personal details.</DialogDescription>
+              <form onSubmit={saveDetails} className="profile-form" aria-busy={savingDetails}>
+                <NoticeText notice={detailsNotice} />
                 <div className="profile-field">
-                  <Label htmlFor="new-email">New email address</Label>
-                  <Input id="new-email" type="email" autoComplete="email" value={emailInput} onChange={(event) => setEmailInput(event.target.value)} required />
+                  <Label htmlFor="profile-display-name">Display name</Label>
+                  <Input id="profile-display-name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={60} required autoComplete="name" />
                 </div>
-                <div className="profile-button-row">
-                  <Button type="submit" disabled={savingEmail}>{savingEmail ? "Sending…" : "Send verification link"}</Button>
-                  <Button variant="ghost" type="button" onClick={() => { setShowEmailForm(false); setEmailInput(""); }}>Cancel</Button>
+                <div className="profile-field">
+                  <Label htmlFor="profile-description">About you</Label>
+                  <textarea
+                    id="profile-description"
+                    className="profile-textarea"
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                    maxLength={500}
+                    rows={4}
+                    placeholder="Tell other film fans what you love watching."
+                  />
+                  <small>{description.length}/500</small>
                 </div>
+                <div className="profile-field">
+                  <Label htmlFor="profile-gender">Gender</Label>
+                  <select id="profile-gender" value={gender} onChange={(event) => setGender(event.target.value)} className="profile-select">
+                    <option value="">Prefer not to say</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+                <Button type="submit" disabled={savingDetails}>{savingDetails ? "Saving…" : "Save changes"}</Button>
               </form>
-            )}
-          </section>
-
-          <section className="profile-card" aria-labelledby="profile-session-heading">
-            <h2 id="profile-session-heading">Session</h2>
-            <p className="profile-muted"><ShieldCheck size={16} aria-hidden="true" /> Signed in securely with an HttpOnly session cookie.</p>
-            <Button variant="outline" type="button" onClick={() => void signOut().then(() => { window.location.assign("/login"); })}>
-              <LogOut size={16} aria-hidden="true" /> Sign out
-            </Button>
-          </section>
+            </DialogContent>
+          </Dialog>
         </div>
-      </div>
+        {!showDetailsForm && <NoticeText notice={detailsNotice} />}
+        <dl className="profile-overview">
+          <div>
+            <dt>About</dt>
+            <dd>{user.description || "Add a little about yourself."}</dd>
+          </div>
+          <div>
+            <dt>Gender</dt>
+            <dd>{user.gender || "Not specified"}</dd>
+          </div>
+          {user.email && <div><dt>Email</dt><dd>{user.email}</dd></div>}
+        </dl>
+        {methods.hasPassword && !googleSignIn && !user.email && (
+          <div className="profile-email-action">
+            {!showEmailForm && <NoticeText notice={emailNotice} />}
+            <Dialog open={showEmailForm} onOpenChange={(open) => {
+              setShowEmailForm(open);
+              if (open) setEmailNotice(null);
+            }}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" type="button"><Mail size={16} aria-hidden="true" /> Add email</Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-sm">
+                <DialogTitle>Add email</DialogTitle>
+                <DialogDescription>Add a recovery email to your account.</DialogDescription>
+                <form onSubmit={saveEmail} className="profile-form" aria-busy={savingEmail}>
+                  <NoticeText notice={emailNotice} />
+                  <div className="profile-field">
+                    <Label htmlFor="new-email">Email address</Label>
+                    <Input id="new-email" type="email" autoComplete="email" value={emailInput} onChange={(event) => setEmailInput(event.target.value)} required />
+                  </div>
+                  <Button type="submit" disabled={savingEmail}>{savingEmail ? "Sending…" : "Send verification link"}</Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

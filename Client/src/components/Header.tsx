@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Clapperboard, LogOut, Menu, Search, UserRound } from "lucide-react";
+import { LogOut, Menu, Search, UserRound } from "lucide-react";
 import { Brand } from "./Brand";
 import { SearchOverlay } from "./SearchOverlay";
 import { Button } from "./ui/button";
@@ -19,17 +19,13 @@ const destinations = [
 export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
-  const profileMenu = useRef<HTMLDivElement>(null);
-  const profileTrigger = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
 
   const logout = async () => {
     setMenuOpen(false);
-    setProfileOpen(false);
     try {
       await signOut();
     } finally {
@@ -47,30 +43,6 @@ export function Header() {
     window.addEventListener("keydown", openSearch);
     return () => window.removeEventListener("keydown", openSearch);
   }, [menuOpen, searchOpen]);
-
-  // Close the profile menu on outside click, Escape, and navigation.
-  useEffect(() => {
-    if (!profileOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!profileMenu.current?.contains(event.target as Node)) setProfileOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setProfileOpen(false);
-        profileTrigger.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [profileOpen]);
-
-  useEffect(() => {
-    setProfileOpen(false);
-  }, [location.pathname, location.search]);
 
   const links = user?.role === "ADMIN"
     ? [...destinations, { label: "Live Admin", path: "/admin/live" }]
@@ -97,41 +69,10 @@ export function Header() {
               <Search size={17} /><span>Search</span><kbd>/</kbd>
             </Button>
             {user ? (
-              <div className="desktop-account profile-menu" ref={profileMenu}>
-                <button
-                  ref={profileTrigger}
-                  type="button"
-                  className="profile-trigger"
-                  aria-haspopup="menu"
-                  aria-expanded={profileOpen}
-                  aria-controls="profile-menu"
-                  onClick={() => setProfileOpen((open) => !open)}
-                >
-                  <UserAvatar user={user} size={32} />
-                  <span className="account-name">{displayName}</span>
-                  <ChevronDown size={14} aria-hidden="true" />
-                  <span className="sr-only">Open profile menu</span>
-                </button>
-                {profileOpen && (
-                  <div id="profile-menu" className="profile-popover" role="menu" aria-label="Account">
-                    <div className="profile-popover-head">
-                      <strong>{displayName}</strong>
-                      <span>{user.username ? `@${user.username}` : user.email}</span>
-                    </div>
-                    <Link role="menuitem" to="/profile" className="profile-menu-item">
-                      <UserRound size={16} aria-hidden="true" /> Profile
-                    </Link>
-                    {user.role === "ADMIN" && (
-                      <Link role="menuitem" to="/admin/live" className="profile-menu-item">
-                        <Clapperboard size={16} aria-hidden="true" /> Live Admin
-                      </Link>
-                    )}
-                    <button role="menuitem" type="button" className="profile-menu-item" onClick={() => void logout()}>
-                      <LogOut size={16} aria-hidden="true" /> Sign out
-                    </button>
-                  </div>
-                )}
-              </div>
+              <Link to="/profile" className="desktop-account profile-trigger" aria-label={`Open ${displayName}'s profile`}>
+                <UserAvatar user={user} size={32} />
+                <span className="account-name">{displayName}</span>
+              </Link>
             ) : (
               <Button variant="ghost" className="desktop-account" asChild><Link to="/login">Sign in</Link></Button>
             )}

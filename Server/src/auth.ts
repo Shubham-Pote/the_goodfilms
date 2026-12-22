@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { username } from "better-auth/plugins";
+import { lastLoginMethod, username } from "better-auth/plugins";
 import { verifyPassword } from "better-auth/crypto";
 import bcrypt from "bcrypt";
 import { prisma } from "./db.js";
@@ -122,6 +122,9 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
   },
   plugins: [
+    lastLoginMethod({
+      customResolveMethod: (ctx) => ctx.path === "/sign-in/username" ? "username" : null,
+    }),
     username({
       minUsernameLength: 3,
       maxUsernameLength: 30,
@@ -146,6 +149,13 @@ export const auth = betterAuth({
               emailVerified: isPlaceholder ? false : user.emailVerified,
             },
           };
+        },
+      },
+      update: {
+        before: async (user) => {
+          if (typeof user.email === "string") {
+            return { data: { ...user, emailIsPlaceholder: user.email.toLowerCase().endsWith("@users.invalid") } };
+          }
         },
       },
     },

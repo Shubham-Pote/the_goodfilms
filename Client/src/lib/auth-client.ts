@@ -1,5 +1,5 @@
 import { createAuthClient } from "better-auth/react";
-import { usernameClient } from "better-auth/client/plugins";
+import { lastLoginMethodClient, usernameClient } from "better-auth/client/plugins";
 import { API_BASE } from "./api";
 
 export const authClient = createAuthClient({
@@ -7,7 +7,7 @@ export const authClient = createAuthClient({
   fetchOptions: {
     credentials: "include",
   },
-  plugins: [usernameClient()],
+  plugins: [usernameClient(), lastLoginMethodClient()],
 });
 
 export type AppUser = {

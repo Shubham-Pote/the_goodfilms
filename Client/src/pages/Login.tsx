@@ -59,7 +59,7 @@ export function GoogleSignInButton({ label = "Continue with Google" }: { label?:
   );
 }
 
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
       <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4Z" />
@@ -97,7 +97,7 @@ export function Login() {
     const callbackError = searchParams.get("error");
     if (!callbackError) return;
     if (callbackError === "account_not_linked" || callbackError === "account_already_linked_to_different_user") {
-      setError("That Google account is already connected to another account. Sign in with your username and password, then connect Google from Profile.");
+      setError("That Google account is already associated with an account. Use your original sign-in method.");
     } else {
       setError("Google sign-in could not be completed. Please try again.");
     }

@@ -135,7 +135,7 @@ After pulling the Better Auth migration, existing browser sessions are signed ou
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `Server/.env`, and set `BETTER_AUTH_URL` to the matching public origin.
 4. Restart the API. **Continue with Google** appears on the sign-in and sign-up screens.
 
-Existing username accounts have no email, so Google is never matched to them automatically. To connect Google to an existing account, sign in with the username and password first, open **Profile** from the header, and choose **Connect Google**. New Google accounts start without a password.
+Existing username accounts have no email, so Google is never matched to them automatically. Use the original sign-in method for existing accounts. New Google accounts start without a password.
 
 ### 2. Start the API
 
@@ -169,7 +169,7 @@ In production, leave `BUN_PUBLIC_API_BASE_URL` unset so the browser calls `/api/
 Accounts are managed by [Better Auth](https://www.better-auth.com/) with database-backed sessions in `HttpOnly` cookies. Username/password sign-in and Google sign-in share one session system.
 
 - **Profile** opens from the avatar or name in the header (and from the mobile menu) at `/profile`.
-- Users can edit their display name, description and gender, change their password, add or change an email, and connect Google.
+- Users can edit their display name, description and gender from **Edit profile**. Username accounts without an email can add one for recovery.
 - Accounts created with only a username use a private `@users.invalid` placeholder address that is never shown as a real email. Add a real email from Profile to use recovery.
 - Watch progress remains browser-local and is not affected by signing in or out.
 
