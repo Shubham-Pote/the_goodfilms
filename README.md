@@ -124,8 +124,6 @@ For a new checkout, copy [Server/.env.example](Server/.env.example) to `Server/.
 | `TMDB_API_KEY` | TMDB v3 key for catalog and search requests. Without it, the catalog returns HTTP 503. |
 | `PORT` | Defaults to `8080`, the address the local client uses. |
 
-After pulling the Better Auth migration, existing browser sessions are signed out once. Old accounts keep their username, password, avatar, description and role, and continue to sign in with the same credentials.
-
 ### Google sign-in
 
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client of type **Web application** and configure the consent screen.
@@ -134,8 +132,6 @@ After pulling the Better Auth migration, existing browser sessions are signed ou
    - Production (when the frontend proxies `/api/*`): `https://<frontend-host>/api/auth/callback/google`
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `Server/.env`, and set `BETTER_AUTH_URL` to the matching public origin.
 4. Restart the API. **Continue with Google** appears on the sign-in and sign-up screens.
-
-Existing username accounts have no email, so Google is never matched to them automatically. Use the original sign-in method for existing accounts. New Google accounts start without a password.
 
 ### 2. Start the API
 
@@ -164,23 +160,13 @@ The client needs no local environment file by default. For a different API addre
 
 In production, leave `BUN_PUBLIC_API_BASE_URL` unset so the browser calls `/api/*` on its own origin. `Client/vercel.json` and the Bun server in `Client/src/index.ts` forward those requests to the API, which keeps the Better Auth session cookie first-party. Set `API_UPSTREAM_URL` on the Bun server when the API is not `https://the-goodfilmsbe.onrender.com`. Session cookies are `HttpOnly`, so authentication flows must use the proxied origin rather than calling a different site directly.
 
-### Sign-in and profile
-
-Accounts are managed by [Better Auth](https://www.better-auth.com/) with database-backed sessions in `HttpOnly` cookies. Username/password sign-in and Google sign-in share one session system.
-
-- **Profile** opens from the avatar or name in the header (and from the mobile menu) at `/profile`.
-- Users can edit their display name, description and gender from **Edit profile**. Username accounts without an email can add one for recovery.
-- Accounts created with only a username use a private `@users.invalid` placeholder address that is never shown as a real email. Add a real email from Profile to use recovery.
-- Watch progress remains browser-local and is not affected by signing in or out.
-
-### Upgrading an existing deployment
+### Production deployment
 
 1. Set `TMDB_API_KEY` on the API host. Keep the existing `JWT_SECRET` and explicit host port to preserve routing.
 2. Add `BETTER_AUTH_SECRET` (random 32 bytes), `BETTER_AUTH_URL`, `FRONTEND_URL`, and the Google OAuth credentials to the API host. `BETTER_AUTH_URL` and `FRONTEND_URL` must be the real HTTPS origins.
-3. In `Server/`, run `bun run build` to generate Prisma Client. Back up the database, then run `bun run db:migrate` separately against the intended database during release. The `add_better_auth` migration keeps every user ID, role, avatar, description and bcrypt hash, copies hashes into Better Auth credential accounts, and refuses to run if usernames collide after lowercase normalization.
-4. Deploy the API first. Old browser tokens stop being accepted, so users sign in once again with their existing credentials.
+3. In `Server/`, run `bun run build` to generate Prisma Client. Back up the database before applying migrations with `bun run db:migrate`.
+4. Deploy the API first.
 5. Deploy the client so `/api/*` is served from the frontend origin (Vercel rewrite or Bun proxy). Remove any direct cross-origin `BUN_PUBLIC_API_BASE_URL` value from the client build, and register the production Google callback URL as `<frontend-origin>/api/auth/callback/google`.
-6. Keep the legacy `User.password` column for at least one release before dropping it in a separate cleanup migration.
 
 ## Architecture
 
