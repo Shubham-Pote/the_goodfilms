@@ -26,6 +26,11 @@ function SessionGate({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (!user) {
+    const from = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to="/login" replace state={{ from }} />;
+  }
+
   if (error) {
     return (
       <main className="session-gate" role="alert">
@@ -34,11 +39,6 @@ function SessionGate({ children }: { children: React.ReactNode }) {
         <Button type="button" onClick={() => void refetch()}>Try again</Button>
       </main>
     );
-  }
-
-  if (!user) {
-    const from = `${location.pathname}${location.search}`;
-    return <Navigate to="/login" replace state={{ from }} />;
   }
 
   return <>{children}</>;

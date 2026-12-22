@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { appUrl } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { useAuth } from "@/components/AuthProvider";
 
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -78,6 +79,7 @@ function AuthErrorParam({ message }: { message: string }) {
 }
 
 export function Login() {
+  const { error: sessionError } = useAuth();
   const [username, setUsername] = useState(() => localStorage.getItem("remembered_username") || "");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(() => !!localStorage.getItem("remembered_username"));
@@ -135,7 +137,7 @@ export function Login() {
     <AuthLayout>
       <h1>Sign in</h1>
       <form onSubmit={handleLogin} aria-busy={isLoading}>
-        {error && <AuthErrorParam message={error} />}
+        {(error || sessionError) && <AuthErrorParam message={error || "Couldn't check your session. You can try signing in again."} />}
         <div className="grid gap-2">
           <Label htmlFor="username">Username</Label>
           <Input id="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
