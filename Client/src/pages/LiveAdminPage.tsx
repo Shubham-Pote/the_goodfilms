@@ -56,12 +56,10 @@ export function LiveAdminPage() {
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
   const [adminFilter, setAdminFilter] = useState<"ALL" | "LIVE" | "UPCOMING" | "ENDED">("ALL");
 
-  const token = localStorage.getItem("token");
-
   const fetchEvents = async () => {
     try {
       const res = await fetch(apiUrl("/api/live"), {
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Live administration is unavailable.");
       const data = await res.json();
@@ -82,9 +80,9 @@ export function LiveAdminPage() {
     try {
       const res = await fetch(apiUrl("/api/live"), {
         method: "POST",
+        credentials: "include",
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           title: newEventTitle,
@@ -118,9 +116,9 @@ export function LiveAdminPage() {
     try {
       const res = await fetch(apiUrl(`/api/live/${editingEventId}`), {
         method: "PUT",
+        credentials: "include",
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           title: editEventTitle,
@@ -142,7 +140,7 @@ export function LiveAdminPage() {
     try {
       await fetch(apiUrl(`/api/live/${id}`), {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: "include",
       });
       fetchEvents();
     } catch (err) {
@@ -155,9 +153,9 @@ export function LiveAdminPage() {
     try {
       const res = await fetch(apiUrl(`/api/live/${eventId}/streams`), {
         method: "POST",
+        credentials: "include",
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           name: streamName,
@@ -195,7 +193,7 @@ export function LiveAdminPage() {
     try {
       await fetch(apiUrl(`/api/live/streams/${streamId}`), {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: "include",
       });
       fetchEvents();
     } catch (err) {

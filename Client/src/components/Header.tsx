@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Menu, Search } from "lucide-react";
+import { ChevronDown, Clapperboard, LogOut, Menu, Search, UserRound } from "lucide-react";
 import { Brand } from "./Brand";
 import { SearchOverlay } from "./SearchOverlay";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
+import { useAuth } from "./AuthProvider";
+import { UserAvatar } from "./UserAvatar";
 
 const destinations = [
   { label: "Home", path: "/" },
@@ -17,16 +19,22 @@ const destinations = [
 export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
+  const profileMenu = useRef<HTMLDivElement>(null);
+  const profileTrigger = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const { user, signOut } = useAuth();
 
-  const logout = () => {
+  const logout = async () => {
     setMenuOpen(false);
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login");
+    setProfileOpen(false);
+    try {
+      await signOut();
+    } finally {
+      navigate("/login", { replace: true });
+    }
   };
 
   useEffect(() => {
@@ -40,6 +48,30 @@ export function Header() {
     return () => window.removeEventListener("keydown", openSearch);
   }, [menuOpen, searchOpen]);
 
+  // Close the profile menu on outside click, Escape, and navigation.
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!profileMenu.current?.contains(event.target as Node)) setProfileOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+        profileTrigger.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileOpen]);
+
+  useEffect(() => {
+    setProfileOpen(false);
+  }, [location.pathname, location.search]);
+
   const links = user?.role === "ADMIN"
     ? [...destinations, { label: "Live Admin", path: "/admin/live" }]
     : destinations;
@@ -52,6 +84,8 @@ export function Header() {
     </Link>
   ));
 
+  const displayName = user?.name || user?.username || "Profile";
+
   return (
     <>
       <header className="app-header">
@@ -63,11 +97,40 @@ export function Header() {
               <Search size={17} /><span>Search</span><kbd>/</kbd>
             </Button>
             {user ? (
-              <div className="desktop-account">
-                <span className="account-name">{user.username}</span>
-                <Button variant="ghost" size="icon" onClick={logout} aria-label="Sign out" title="Sign out">
-                  <LogOut size={17} />
-                </Button>
+              <div className="desktop-account profile-menu" ref={profileMenu}>
+                <button
+                  ref={profileTrigger}
+                  type="button"
+                  className="profile-trigger"
+                  aria-haspopup="menu"
+                  aria-expanded={profileOpen}
+                  aria-controls="profile-menu"
+                  onClick={() => setProfileOpen((open) => !open)}
+                >
+                  <UserAvatar user={user} size={32} />
+                  <span className="account-name">{displayName}</span>
+                  <ChevronDown size={14} aria-hidden="true" />
+                  <span className="sr-only">Open profile menu</span>
+                </button>
+                {profileOpen && (
+                  <div id="profile-menu" className="profile-popover" role="menu" aria-label="Account">
+                    <div className="profile-popover-head">
+                      <strong>{displayName}</strong>
+                      <span>{user.username ? `@${user.username}` : user.email}</span>
+                    </div>
+                    <Link role="menuitem" to="/profile" className="profile-menu-item">
+                      <UserRound size={16} aria-hidden="true" /> Profile
+                    </Link>
+                    {user.role === "ADMIN" && (
+                      <Link role="menuitem" to="/admin/live" className="profile-menu-item">
+                        <Clapperboard size={16} aria-hidden="true" /> Live Admin
+                      </Link>
+                    )}
+                    <button role="menuitem" type="button" className="profile-menu-item" onClick={() => void logout()}>
+                      <LogOut size={16} aria-hidden="true" /> Sign out
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <Button variant="ghost" className="desktop-account" asChild><Link to="/login">Sign in</Link></Button>
@@ -81,7 +144,21 @@ export function Header() {
                 <nav aria-label="Main navigation">{navigation}</nav>
                 <div className="mobile-account">
                   {user ? (
-                    <><span>{user.username}</span><Button variant="outline" onClick={logout}><LogOut size={16} />Sign out</Button></>
+                    <>
+                      <div className="mobile-account-id">
+                        <UserAvatar user={user} size={38} />
+                        <span>
+                          <strong>{displayName}</strong>
+                          {user.username && <small>@{user.username}</small>}
+                        </span>
+                      </div>
+                      <div className="mobile-account-actions">
+                        <Button variant="outline" asChild>
+                          <Link to="/profile" onClick={() => setMenuOpen(false)}><UserRound size={16} /> Profile</Link>
+                        </Button>
+                        <Button variant="outline" onClick={() => void logout()}><LogOut size={16} />Sign out</Button>
+                      </div>
+                    </>
                   ) : <Button asChild><Link to="/login" onClick={() => setMenuOpen(false)}>Sign in</Link></Button>}
                 </div>
               </SheetContent>

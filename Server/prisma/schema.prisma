@@ -11,27 +11,79 @@ datasource db {
   provider = "postgresql"
 }
 
-model User{
-
-    id              String @id @default(uuid())
-    username        String
-    password        String
-    gender          Gender
-    profilePicture  String?
-    description     String?
-    role            Role   @default(USER)
+model User {
+  id                 String    @id @default(uuid())
+  name               String
+  email              String    @unique
+  emailVerified      Boolean   @default(false)
+  emailIsPlaceholder Boolean   @default(false)
+  username           String?   @unique
+  displayUsername    String?
+  profilePicture     String?
+  description        String?
+  gender             Gender?
+  role               Role      @default(USER)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  // Legacy column. Existing hashes were copied into credential accounts;
+  // kept nullable until a later cleanup migration drops it.
+  password           String?
+  sessions           Session[]
+  accounts           Account[]
 }
 
-enum Gender{
-
+enum Gender {
   Male
   Female
-
 }
 
 enum Role {
   USER
   ADMIN
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(uuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
 }
 
 model LiveEvent {
@@ -46,21 +98,21 @@ model LiveEvent {
 }
 
 model LiveStream {
-  id          String   @id @default(uuid())
-  eventId     String
-  event       LiveEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name        String   // e.g., "Main MPD", "SS1 English HD"
-  streamUrl   String
-  streamType  StreamType // DASH, HLS
-  drmScheme   String?  // e.g., "ClearKey", "Widevine"
-  drmKeyId    String?  // For ClearKey
-  drmKey      String?  // For ClearKey
-  licenseUrl  String?
-  referer     String?
-  cookie      String?
-  origin      String?
-  userAgent   String?
-  createdAt   DateTime @default(now())
+  id         String    @id @default(uuid())
+  eventId    String
+  event      LiveEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name       String // e.g., "Main MPD", "SS1 English HD"
+  streamUrl  String
+  streamType StreamType // DASH, HLS
+  drmScheme  String? // e.g., "ClearKey", "Widevine"
+  drmKeyId   String? // For ClearKey
+  drmKey     String? // For ClearKey
+  licenseUrl String?
+  referer    String?
+  cookie     String?
+  origin     String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
 }
 
 enum EventStatus {
