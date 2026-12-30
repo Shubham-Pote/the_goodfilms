@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 import { catalogCache } from "./catalogCache";
 import type { TitleDetails } from "./title";
 import { apiUrl } from "./api";
@@ -47,7 +47,33 @@ export function catalogQuery<T>(path: string, params?: Record<string, string>) {
 }
 
 export function titleQuery(type: string, id: string | number) {
-  return catalogQuery<TitleDetails>(`/${type}/${id}`, { append_to_response: "credits,similar" });
+  return {
+    ...catalogQuery<TitleDetails>(`/${type}/${id}`, { append_to_response: "credits,similar" }),
+    staleTime: 30 * 60_000,
+  };
+}
+
+// Shared by all posters in this tab. Never queue work after the viewer moves on.
+const starts: number[] = [];
+let active = 0;
+
+export async function prefetchTitle(client: QueryClient, type: string, id: number) {
+  if (active >= 2) return;
+  const query = titleQuery(type, id);
+  const state = client.getQueryState(query.queryKey);
+  const now = Date.now();
+  if (state && (state.fetchStatus !== "idle" ||
+    (state.data !== undefined && !state.isInvalidated && now - state.dataUpdatedAt < query.staleTime))) return;
+
+  while (starts.length && now - starts[0]! >= 60_000) starts.shift();
+  if (starts.length >= 5) return;
+  starts.push(now);
+  active++;
+  try {
+    await client.prefetchQuery({ ...query, retry: false });
+  } finally {
+    active--;
+  }
 }
 
 export function posterSources(path: string) {

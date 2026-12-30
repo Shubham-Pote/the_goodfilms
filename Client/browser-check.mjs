@@ -40,12 +40,19 @@ try {
       if (path.startsWith("/api/")) return route.fulfill({ status: 404 });
       return route.fulfill({ path: /^\/chunk-[\w-]+\.(js|css)$/.test(path) ? "dist" + path : "dist/index.html" });
     });
+    await page.addInitScript((effectiveType) => {
+      Object.defineProperty(navigator, "connection", { value: { effectiveType } });
+    }, width === 390 ? "3g" : "4g");
     await page.goto(origin);
     const firstPoster = page.locator(".poster-link").first();
     await firstPoster.waitFor();
     assert.equal(catalog.filter((path) => path.includes("trending")).length, 1);
-    await firstPoster.focus();
-    await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("/catalog/tv/13?")));
+    await firstPoster.hover();
+    await page.waitForTimeout(width === 390 ? 650 : 300);
+    assert(!catalog.some((path) => path.endsWith("/tv/13")));
+    if (width !== 390) {
+      await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("/catalog/tv/13?")));
+    }
     await firstPoster.click();
     await page.getByText("Pilot").first().waitFor();
     assert.equal(catalog.filter((path) => path.endsWith("/tv/13")).length, 1);

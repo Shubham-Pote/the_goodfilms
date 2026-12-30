@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Film } from "lucide-react";
-import { TMDB_IMG, posterSources, titleQuery, type CatalogItem } from "@/lib/tmdb";
+import { TMDB_IMG, posterSources, prefetchTitle, type CatalogItem } from "@/lib/tmdb";
 
 export const PosterLink = memo(function PosterLink({ item, mediaType = "movie" }: { item: CatalogItem; mediaType?: string }) {
   const title = item.title || item.name || "Untitled";
@@ -19,8 +19,8 @@ export const PosterLink = memo(function PosterLink({ item, mediaType = "movie" }
   function prepare() {
     cancel();
     const network = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (!navigator.onLine || network?.saveData || network?.effectiveType?.includes("2g")) return;
-    timer.current = window.setTimeout(() => void client.prefetchQuery(titleQuery(type, item.id)), 180);
+    if (!navigator.onLine || network?.saveData || network?.effectiveType?.includes("2g") || network?.effectiveType === "3g") return;
+    timer.current = window.setTimeout(() => void prefetchTitle(client, type, item.id), 500);
   }
 
   return (
