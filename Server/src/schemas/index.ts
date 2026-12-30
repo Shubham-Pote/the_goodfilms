@@ -27,25 +27,35 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type ProgressInput = z.infer<typeof progressSchema>;
 
 export const liveEventSchema = z.object({
-  title: z.string().min(1, "Title is required"),
+  title: z.string().trim().min(1, "Title is required"),
   description: z.string().optional(),
   thumbnail: z.string().optional(),
   status: z.enum(["UPCOMING", "LIVE", "ENDED"]).default("UPCOMING"),
 });
 
+const streamUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return !url.username && !url.password;
+}, "Use an HTTP or HTTPS URL without embedded credentials");
+const header = z.string().regex(/^[^\r\n]*$/, "Invalid header value").optional();
+
 export const liveStreamSchema = z.object({
-  name: z.string().min(1, "Stream name is required"),
-  streamUrl: z.string().url("Must be a valid URL"),
+  name: z.string().trim().min(1, "Stream name is required"),
+  streamUrl,
   streamType: z.enum(["DASH", "HLS"]),
   drmScheme: z.string().optional(),
   drmKeyId: z.string().optional(),
   drmKey: z.string().optional(),
-  licenseUrl: z.string().optional(),
-  referer: z.string().optional(),
-  cookie: z.string().optional(),
-  origin: z.string().optional(),
-  userAgent: z.string().optional(),
-});
+  licenseUrl: streamUrl.optional(),
+  referer: header,
+  cookie: header,
+  origin: header,
+  userAgent: header,
+}).refine((data) => data.drmScheme !== "ClearKey" || (data.drmKeyId && data.drmKey),
+  "ClearKey requires both an ID and a key")
+  .refine((data) => data.drmScheme !== "Widevine" || data.licenseUrl,
+    "Widevine requires a license URL");
 
 export type LiveEventInput = z.infer<typeof liveEventSchema>;
 export type LiveStreamInput = z.infer<typeof liveStreamSchema>;

@@ -32,8 +32,11 @@ export class ProfileController {
       const [user, accounts] = await Promise.all([
         prisma.user.findUnique({ where: { id: userId }, select: userSelect }),
         prisma.account.findMany({
-          where: { userId },
-          select: { providerId: true, password: true },
+          where: {
+            userId,
+            OR: [{ providerId: "google" }, { providerId: "credential", password: { not: null } }],
+          },
+          select: { providerId: true },
         }),
       ]);
 
@@ -49,7 +52,7 @@ export class ProfileController {
           email: user.emailIsPlaceholder ? null : user.email,
         },
         methods: {
-          hasPassword: accounts.some((account) => account.providerId === "credential" && Boolean(account.password)),
+          hasPassword: accounts.some((account) => account.providerId === "credential"),
           googleConnected: accounts.some((account) => account.providerId === "google"),
         },
       });

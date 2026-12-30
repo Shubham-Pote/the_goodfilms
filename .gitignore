@@ -1,5 +1,6 @@
 # Local screenshots, review scripts, and generated browser artifacts.
 /.agents/MCP/
+/.agents/db-check/
 /.agents/ReadmeArt/
 /Client/.playwright-mcp/
 

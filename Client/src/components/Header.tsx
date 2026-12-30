@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, LogOut, Menu, Search, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
@@ -24,7 +25,6 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
   const [connectingGoogle, setConnectingGoogle] = useState(false);
   const [accountError, setAccountError] = useState("");
   const searchButton = useRef<HTMLButtonElement>(null);
@@ -34,28 +34,27 @@ export function Header() {
 
   const logout = async () => {
     setMenuOpen(false);
-    setAccountOpen(false);
     try {
       await signOut();
-    } finally {
+      setAccountOpen(false);
       navigate("/login", { replace: true });
+    } catch {
+      setAccountError("Could not sign out. Please try again.");
+      setAccountOpen(true);
     }
   };
 
-  useEffect(() => {
-    if (!accountOpen || !user?.id) return;
-    let active = true;
-    setGoogleConnected(null);
-    setAccountError("");
-    void authClient.listAccounts().then(({ data, error }) => {
-      if (!active) return;
-      if (error || !data) setAccountError("Could not check your Google connection.");
-      else setGoogleConnected(data.some((account) => account.providerId === "google"));
-    }).catch(() => {
-      if (active) setAccountError("Could not check your Google connection.");
-    });
-    return () => { active = false; };
-  }, [accountOpen, user?.id]);
+  const { data: googleConnected = null, isError: accountLookupFailed } = useQuery({
+    queryKey: ["google-connected", user?.id],
+    enabled: accountOpen && !!user,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await authClient.listAccounts();
+      if (error || !data) throw new Error("Could not check your Google connection.");
+      return data.some((account) => account.providerId === "google");
+    },
+  });
 
   async function connectGoogle() {
     setAccountError("");
@@ -110,7 +109,7 @@ export function Header() {
               <Search size={17} /><span>Search</span><kbd>/</kbd>
             </Button>
             {user ? (
-              <DropdownMenu.Root open={accountOpen} onOpenChange={setAccountOpen}>
+              <DropdownMenu.Root open={accountOpen} onOpenChange={(open) => { setAccountError(""); setAccountOpen(open); }}>
                 <DropdownMenu.Trigger className="profile-trigger" aria-label={`Account menu for ${displayName}`}>
                   <UserAvatar user={user} size={32} />
                   <span className="account-name">{displayName}</span>
@@ -130,7 +129,7 @@ export function Header() {
                     <DropdownMenu.Item className="account-dropdown-item account-logout" onSelect={() => void logout()}>
                       <LogOut size={17} /> Sign out
                     </DropdownMenu.Item>
-                    {accountError && <p className="account-dropdown-error" role="alert">{accountError}</p>}
+                    {(accountError || accountLookupFailed) && <p className="account-dropdown-error" role="alert">{accountError || "Could not check your Google connection."}</p>}
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>

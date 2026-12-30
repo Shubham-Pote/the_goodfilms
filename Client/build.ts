@@ -12,6 +12,7 @@ const result = await Bun.build({
   outdir,
   publicPath: "/",
   plugins: [tailwind],
+  splitting: true,
   minify: true,
   target: "browser",
   sourcemap: "linked",

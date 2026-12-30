@@ -2,65 +2,19 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Server, ChevronDown } from "lucide-react";
 import { ShakaPlayer } from "@/components/ShakaPlayer";
-import { apiUrl } from "@/lib/api";
-
-interface LiveStream {
-  id: string;
-  name: string;
-  streamUrl: string;
-  streamType: string;
-  drmScheme?: string;
-  drmKeyId?: string;
-  drmKey?: string;
-  licenseUrl?: string;
-  referer?: string;
-  cookie?: string;
-  origin?: string;
-  userAgent?: string;
-}
-
-interface LiveEvent {
-  id: string;
-  title: string;
-  description: string;
-  status: string;
-  streams: LiveStream[];
-}
+import { useLiveEvent } from "@/lib/live";
 
 export function LivePlayerPage() {
-  const { id } = useParams();
+  const { id = "" } = useParams();
   const navigate = useNavigate();
-  const [event, setEvent] = useState<LiveEvent | null>(null);
-  const [activeStream, setActiveStream] = useState<LiveStream | null>(null);
-  const [loading, setLoading] = useState(true);
-  
+  const { data: event, isPending: loading, refetch } = useLiveEvent(id);
+  const [streamId, setStreamId] = useState<string>();
+  const activeStream = event?.streams.find((stream) => stream.id === streamId) ?? event?.streams[0];
+
   // UI interaction states
   const [isUIVisible, setIsUIVisible] = useState(true);
   const [showServerMenu, setShowServerMenu] = useState(false);
   const hideUITimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    const fetchEvent = async () => {
-      try {
-        const res = await fetch(apiUrl(`/api/live/${id}`), {
-          credentials: "include",
-        });
-        if (!res.ok) throw new Error("Event not found");
-        
-        const data = await res.json();
-        setEvent(data);
-        if (data.streams && data.streams.length > 0) {
-          setActiveStream(data.streams[0]);
-        }
-      } catch (err) {
-        console.error("Failed to fetch live event:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    fetchEvent();
-  }, [id]);
 
   // Handle mouse movement to auto-hide UI
   useEffect(() => {
@@ -96,7 +50,8 @@ export function LivePlayerPage() {
   if (!event) {
     return (
       <div className="w-screen h-screen bg-black flex flex-col items-center justify-center text-white">
-        <h2 className="text-2xl font-bold mb-4">Event not found</h2>
+        <h2 className="text-2xl font-bold mb-4">Event unavailable</h2>
+        <button className="player-control px-4 mb-4" onClick={() => void refetch()}>Try again</button>
         <button onClick={() => navigate("/live")} className="text-red-500 hover:underline flex items-center gap-2">
           <ArrowLeft size={16} /> Back to Live Events
         </button>
@@ -156,7 +111,7 @@ export function LivePlayerPage() {
                     key={stream.id}
                     aria-pressed={activeStream?.id === stream.id}
                     onClick={() => {
-                      setActiveStream(stream);
+                      setStreamId(stream.id);
                       setShowServerMenu(false);
                     }}
                     className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
@@ -186,10 +141,8 @@ export function LivePlayerPage() {
               drmKeyId={activeStream.drmKeyId}
               drmKey={activeStream.drmKey}
               licenseUrl={activeStream.licenseUrl}
-              referer={activeStream.referer}
-              cookie={activeStream.cookie}
-              origin={activeStream.origin}
-              userAgent={activeStream.userAgent}
+              streamId={activeStream.id}
+              requiresProxy={activeStream.requiresProxy}
               className="h-full"
             />
           </div>

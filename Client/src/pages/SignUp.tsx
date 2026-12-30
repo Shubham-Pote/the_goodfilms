@@ -69,7 +69,7 @@ export function SignUp() {
         {error && <p role="alert" className="auth-error">{error}</p>}
         <div className="grid gap-2">
           <Label htmlFor="username">Username</Label>
-          <Input id="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required minLength={3} maxLength={30} />
+          <Input id="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required minLength={3} maxLength={30} pattern="[A-Za-z0-9_.]+" title="Use letters, numbers, underscores or dots." />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="password">Password</Label>

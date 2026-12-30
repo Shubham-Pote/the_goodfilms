@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { memo, useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, Film, Play, Star, X } from "lucide-react";
 import gsap from "gsap";
@@ -6,25 +6,9 @@ import { FeaturedArtwork } from "@/components/FeaturedArtwork";
 import { PosterLink } from "@/components/PosterLink";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "../components/ui/button";
-import { TMDB_IMG, tmdbUrl } from "@/lib/tmdb";
-
-interface TMDBItem {
-  id: number;
-  title?: string;
-  name?: string;
-  poster_path: string;
-  backdrop_path?: string;
-  overview: string;
-  media_type?: "movie" | "tv" | "anime";
-  release_date?: string;
-  first_air_date?: string;
-  vote_average?: number;
-  // extra fields for continue watching
-  progress?: number;
-  duration?: number;
-  season?: number;
-  episode?: number;
-}
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { completed, cachePreview, recentHistory, removeProgress, titlePreview } from "@/lib/history";
+import { TMDB_IMG, catalogQuery, hasPoster, useCollection, type CatalogItem } from "@/lib/tmdb";
 
 const GENRES = [
   { id: "all", name: "All Genres" },
@@ -58,33 +42,13 @@ const CATEGORIES = [
 ];
 
 function FeaturedHero() {
-  const [titles, setTitles] = useState<TMDBItem[]>([]);
+  const { data = [], isFetching, refetch } = useCollection("/trending/all/day");
+  const titles = data.filter((item) =>
+    item.backdrop_path && (item.title || item.name) && (item.media_type === "movie" || item.media_type === "tv")
+  ).slice(0, 3);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const section = useRef<HTMLElement>(null);
-  const featured = titles[activeIndex];
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
-    setStatus("loading");
-    fetch(tmdbUrl("/trending/all/day"), { signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Featured titles unavailable");
-        const data = await response.json();
-        const titles: TMDBItem[] = (data.results ?? []).filter((item: TMDBItem) =>
-          item.backdrop_path && (item.title || item.name) && (item.media_type === "movie" || item.media_type === "tv"));
-        if (!titles.length) throw new Error("Missing featured title");
-        setTitles(titles.slice(0, 3));
-        setStatus("ready");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus("unavailable");
-      });
-
-    return () => controller.abort();
-  }, [attempt]);
+  const featured = titles[activeIndex] ?? titles[0];
 
   useEffect(() => {
     if (!featured || !section.current) return;
@@ -102,10 +66,10 @@ function FeaturedHero() {
       <Film className="feature-placeholder-icon" strokeWidth={0.55} aria-hidden="true" />
       <p className="eyebrow">Spotlight</p>
       <h1 id="spotlight-title">Find your next watch</h1>
-      <p className="feature-status" role="status">{status === "loading" ? "Loading featured titles…" : "Featured titles couldn’t load."}</p>
+      <p className="feature-status" role="status">{isFetching ? "Loading featured titles…" : "Featured titles couldn’t load."}</p>
       <div className="feature-actions">
         <Button asChild><Link to="/search">Search titles <ArrowRight size={16} /></Link></Button>
-        {status === "unavailable" && <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>Try again</Button>}
+        {!isFetching && <Button variant="outline" onClick={() => void refetch()}>Try again</Button>}
       </div>
     </section>
   );
@@ -133,7 +97,7 @@ function FeaturedHero() {
           </p>
           {featured.overview && <p className="feature-overview" data-hero-copy>{featured.overview}</p>}
           <div className="feature-actions" data-hero-copy>
-            <Button asChild><Link to={`/play/${type}/${featured.id}${type === "tv" ? "?s=1&e=1" : ""}`} state={{ returnTo: "/" }}><Play fill="currentColor" /> Watch now</Link></Button>
+            <Button asChild><Link to={`/play/${type}/${featured.id}${type === "tv" ? "?s=1&e=1" : ""}`} state={{ returnTo: "/", preview: titlePreview(featured) }}><Play fill="currentColor" /> Watch now</Link></Button>
             <Button variant="outline" asChild><Link to={`/title/${type}/${featured.id}`}>Details <ArrowRight /></Link></Button>
           </div>
         </div>
@@ -160,10 +124,11 @@ function Shelf({ title, loading, children }: { title: string; loading?: boolean;
   useEffect(() => {
     const track = row.current;
     if (!track) return;
-    const update = () => setEdges({
-      start: track.scrollLeft <= 1,
-      end: track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
-    });
+    const update = () => {
+      const start = track.scrollLeft <= 1;
+      const end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+      setEdges((previous) => previous.start === start && previous.end === end ? previous : { start, end });
+    };
     const observer = new ResizeObserver(update);
     observer.observe(track);
     if (track.lastElementChild) observer.observe(track.lastElementChild);
@@ -198,104 +163,43 @@ function Shelf({ title, loading, children }: { title: string; loading?: boolean;
 }
 
 function ContinueWatchingRow() {
-  const [items, setItems] = useState<TMDBItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: history = [], isPending, refetch } = useQuery({
+    queryKey: ["watch-history"], queryFn: recentHistory, gcTime: 0, retry: false,
+  });
+  const paths = history.map((item) =>
+    item.title ? "" : `/${item.contentType === "movie" ? "movie" : "tv"}/${item.contentId}`
+  );
+  const missing = [...new Set(paths.filter(Boolean))];
+  const { metadata, fetching } = useQueries({
+    queries: missing.map((path) => catalogQuery<CatalogItem>(path)),
+    combine: (results) => ({
+      metadata: results.map((result) => result.data),
+      fetching: results.some((result) => result.isLoading),
+    }),
+  });
+  const previews = new Map(missing.map((path, index) => [path, metadata[index]]));
+  const items = history.flatMap((item, index) => {
+    const data = previews.get(paths[index]!);
+    return item.title ? [item] : data ? [{ ...item, ...titlePreview(data) }] : [];
+  });
+  const isLoading = isPending || (!items.length && fetching);
 
   useEffect(() => {
-    const fetchHistory = async () => {
-      setIsLoading(true);
-      try {
-        // Always read from localStorage — no server calls for progress
-        const localStr = localStorage.getItem("video_progress");
-        let historyData: any[] = [];
-
-        if (localStr) {
-          const localObj = JSON.parse(localStr);
-          historyData = Object.values(localObj);
-        }
-
-        if (historyData.length === 0) {
-          setItems([]);
-          setIsLoading(false);
-          return;
-        }
-
-        historyData.sort((a, b) => {
-          const timeA = new Date(a.updatedAt || a.timestamp || 0).getTime();
-          const timeB = new Date(b.updatedAt || b.timestamp || 0).getTime();
-          return timeB - timeA;
-        });
-
-        const recentHistory = historyData.slice(0, 10);
-
-        const detailedItems = await Promise.all(
-          recentHistory.map(async (item: any) => {
-            const tmdbType = (item.contentType === "anime" || item.contentType === "tv") ? "tv" : "movie";
-            const contentId = item.contentId || item.id;
-            if (!contentId) return null;
-
-            const tmdbRes = await fetch(tmdbUrl(`/${tmdbType}/${contentId}`));
-            if (!tmdbRes.ok) return null;
-
-            const tmdbData = await tmdbRes.json();
-            return {
-              ...tmdbData,
-              title: tmdbData.title || tmdbData.name,
-              media_type: item.contentType || "movie",
-              progress: item.progress || item.timestamp,
-              duration: item.duration,
-              season: item.season,
-              episode: item.episode,
-              timestamp: item.timestamp,
-            };
-          })
-        );
-
-        const validItems = detailedItems.filter(Boolean) as TMDBItem[];
-        setItems(validItems);
-
-      } catch (err) {
-        console.error("Failed to load continue watching:", err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchHistory();
-  }, []);
-
-  const handleRemoveProgress = (e: React.MouseEvent, item: TMDBItem) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    try {
-      const localKey = "video_progress";
-      const existingStr = localStorage.getItem(localKey);
-      if (existingStr) {
-        const existing = JSON.parse(existingStr);
-        let progressKey = `${item.media_type}_${item.id}`;
-        if (item.media_type === "tv") {
-          progressKey += `_s${item.season}_e${item.episode}`;
-        }
-        delete existing[progressKey];
-        localStorage.setItem(localKey, JSON.stringify(existing));
-      }
-    } catch (err) {
-      console.error("Failed to remove progress:", err);
+    if (fetching || !metadata.length) return;
+    for (const [index, item] of history.entries()) {
+      const data = previews.get(paths[index]!);
+      if (data) void cachePreview(item.key, titlePreview(data)).catch(console.warn);
     }
+  }, [history, metadata, fetching]);
 
-    setItems((prev) =>
-      prev.filter(
-        (i) =>
-          !(
-            i.id === item.id &&
-            i.media_type === item.media_type &&
-            i.season === item.season &&
-            i.episode === item.episode
-          )
-      )
-    );
-  };
+  async function handleRemoveProgress(key: string) {
+    try {
+      await removeProgress(key);
+      await refetch();
+    } catch (error) {
+      console.warn("Failed to remove progress", error);
+    }
+  }
 
   if (isLoading) return <Shelf title="Continue watching" loading><div className="resume-skeleton" /></Shelf>;
 
@@ -304,13 +208,12 @@ function ContinueWatchingRow() {
   return (
     <Shelf title="Continue watching">
       {items.map((item) => {
-        const series = item.media_type === "tv" || item.media_type === "anime";
+        const series = item.contentType !== "movie";
         const percent = item.duration ? Math.min(100, Math.max(0, ((item.progress || 0) / item.duration) * 100)) : 0;
-        const title = item.title || item.name;
-        const path = item.backdrop_path || item.poster_path;
+        const { title, artwork: path } = item;
         return (
-          <article className="resume-card" key={`${item.media_type}-${item.id}-${item.season}-${item.episode}`}>
-            <Link to={`/play/${item.media_type}/${item.id}${series ? `?s=${item.season || 1}&e=${item.episode || 1}` : ""}`} state={{ returnTo: "/" }}>
+          <article className="resume-card" key={item.key}>
+            <Link to={`/play/${item.contentType}/${item.contentId}${series ? `?s=${item.season || 1}&e=${item.episode || 1}` : ""}`} state={{ returnTo: "/", preview: { title, artwork: path } }}>
               <div className="resume-art">
                 <Film size={22} aria-hidden="true" />
                 {path && <img src={`${TMDB_IMG}/w500${path}`} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />}
@@ -318,9 +221,10 @@ function ContinueWatchingRow() {
                 {percent > 0 && <progress value={percent} max={100} aria-label="Playback progress" />}
               </div>
               <span className="poster-title">{title}</span>
+              {completed(item) && <span className="poster-meta">Watched</span>}
               {series && item.season && item.episode && <span className="poster-meta">Season {item.season} · Episode {item.episode}</span>}
             </Link>
-            <Button className="resume-remove" variant="outline" size="icon" onClick={(event) => handleRemoveProgress(event, item)} aria-label={`Remove ${title} from continue watching`}><X size={16} /></Button>
+            <Button className="resume-remove" variant="outline" size="icon" onClick={() => handleRemoveProgress(item.key)} aria-label={`Remove ${title} from continue watching`}><X size={16} /></Button>
           </article>
         );
       })}
@@ -328,54 +232,31 @@ function ContinueWatchingRow() {
   );
 }
 
-function MovieRow({ title, endpoint, mediaType, showUnavailable }: { title: string; endpoint: string; mediaType: string; showUnavailable: boolean }) {
-  const [items, setItems] = useState<TMDBItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
+const MovieRow = memo(function MovieRow({ title, endpoint, mediaType, showUnavailable }: { title: string; endpoint: string; mediaType: string; showUnavailable: boolean }) {
+  const placeholder = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(showUnavailable);
   useEffect(() => {
-    setIsLoading(true);
-    // Cache per row basis for 24 hours (86400000 ms) so it refreshes daily
-    const CACHE_KEY = `tmdb_cache_${title.replace(/\s+/g, "_")}`;
-    const CACHE_TTL = 24 * 60 * 60 * 1000;
-    const cachedStr = localStorage.getItem(CACHE_KEY);
+    if (visible || !placeholder.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) setVisible(true);
+    }, { rootMargin: "600px" });
+    observer.observe(placeholder.current);
+    return () => observer.disconnect();
+  }, [visible]);
 
-    if (cachedStr) {
-      try {
-        const cached = JSON.parse(cachedStr);
-        if (Date.now() - cached.ts < CACHE_TTL) {
-          setItems(cached.data);
-          setIsLoading(false);
-          return;
-        }
-      } catch (e) {
-        // Ignore cache errors
-      }
-    }
-
-    const url = tmdbUrl(endpoint);
-    fetch(url, { signal: AbortSignal.timeout(10000) })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.results) {
-          const validItems = data.results.filter((i: any) => i.poster_path && (!i.media_type || ["movie", "tv"].includes(i.media_type)));
-          setItems(validItems);
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ data: validItems, ts: Date.now() }));
-        }
-      })
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
-  }, [endpoint, title]);
+  const { data = [], isPending: isLoading } = useCollection(endpoint, visible);
+  const items = data.filter(hasPoster);
 
   if (!isLoading && items.length === 0) return showUnavailable ? <section className="shelf"><div className="shelf-heading"><h2>{title}</h2></div><p className="state-panel">No titles are available in this collection right now.</p></section> : null;
 
   return (
     <Shelf title={title} loading={isLoading}>
       {isLoading
-        ? Array.from({ length: 7 }, (_, index) => <div className="poster-skeleton" key={index} />)
+        ? Array.from({ length: 7 }, (_, index) => <div ref={index === 0 ? placeholder : undefined} className="poster-skeleton" key={index} />)
         : items.map((item) => <PosterLink key={`${item.media_type || mediaType}-${item.id}`} item={item} mediaType={mediaType} />)}
     </Shelf>
   );
-}
+});
 
 // Filter categories based on the active tab
 const TV_CATEGORIES = [
@@ -430,25 +311,10 @@ export function Landing() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedGenre = searchParams.get("genre") || "all";
   const activeTab = searchParams.get("tab") || "";
-  const [gridItems, setGridItems] = useState<TMDBItem[]>([]);
-  const [genreStatus, setGenreStatus] = useState<"loading" | "ready" | "error">("loading");
+  const { data: genres, status: genreStatus } = useCollection("/discover/movie", selectedGenre !== "all", { with_genres: selectedGenre });
+  const gridItems = genres?.filter(hasPoster) ?? [];
   const categoryTitle = activeTab === "tv" ? "TV Shows" : activeTab === "anime" ? "Anime" : "Movies";
   const genre = GENRES.find((option) => option.id === selectedGenre);
-
-  useEffect(() => {
-    if (selectedGenre === "all") return;
-    const controller = new AbortController();
-    setGenreStatus("loading");
-    fetch(tmdbUrl("/discover/movie", { with_genres: selectedGenre }), { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Genre unavailable");
-        const data = await response.json();
-        setGridItems((data.results ?? []).filter((item: TMDBItem) => item.poster_path));
-        setGenreStatus("ready");
-      })
-      .catch(() => { if (!controller.signal.aborted) setGenreStatus("error"); });
-    return () => controller.abort();
-  }, [selectedGenre]);
 
   function selectGenre(value: string) {
     const params = new URLSearchParams(searchParams);
@@ -474,8 +340,8 @@ export function Landing() {
         </div>
       )}
       {selectedGenre !== "all" ? (
-        genreStatus === "loading" ? <p role="status" className="state-panel">Loading films…</p>
-          : genreStatus === "error" ? <p role="status" className="state-panel">This genre is temporarily unavailable.</p>
+        genreStatus === "pending" ? <p role="status" className="state-panel">Loading films…</p>
+          : genreStatus === "error" && !genres ? <p role="status" className="state-panel">This genre is temporarily unavailable.</p>
           : gridItems.length ? <div className="poster-grid">{gridItems.map((item) => <PosterLink key={item.id} item={item} />)}</div>
           : <p className="state-panel">No films found in this genre.</p>
       ) : (

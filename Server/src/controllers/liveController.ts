@@ -1,17 +1,21 @@
+import { ZodError } from "zod";
+import type { AuthRequest } from "../middlewares/authMiddleware.js";
 import type { Request, Response } from "express";
 import { prisma } from "../db.js";
 import { liveEventSchema, liveStreamSchema } from "../schemas/index.js";
 
 // GET all live events
-export const getLiveEvents = async (req: Request, res: Response) => {
+export const getLiveEvents = async (req: AuthRequest, res: Response) => {
   try {
     const events = await prisma.liveEvent.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
-        streams: true,
-      }
+        streams: req.user?.role === "ADMIN" && {
+          select: { id: true, name: true, streamType: true, streamUrl: true, drmKeyId: true },
+        },
+      },
     });
-    res.json(events);
+    res.set("Cache-Control", "private, no-store").json(events);
   } catch (error) {
     console.error("Error fetching live events:", error);
     res.status(500).json({ error: "Internal Server Error" });
@@ -34,7 +38,13 @@ export const getLiveEvent = async (req: Request, res: Response) => {
        return;
     }
     
-    res.json(event);
+    res.set("Cache-Control", "private, no-store").json({
+      ...event,
+      streams: event.streams.map(({ cookie, referer, origin, userAgent, ...stream }) => ({
+        ...stream,
+        requiresProxy: Boolean(cookie || referer || origin || userAgent),
+      })),
+    });
   } catch (error) {
     console.error("Error fetching live event:", error);
     res.status(500).json({ error: "Internal Server Error" });
@@ -51,12 +61,12 @@ export const createLiveEvent = async (req: Request, res: Response) => {
     });
     
     res.status(201).json(event);
-  } catch (error: any) {
-    console.error("Error creating event:", error);
-    if (error.name === "ZodError") {
-       res.status(400).json({ error: error.errors });
-       return;
+  } catch (error) {
+    if (error instanceof ZodError) {
+      res.status(400).json({ error: error.issues[0]?.message || "Invalid live event data" });
+      return;
     }
+    console.error("Error creating event:", error);
     res.status(500).json({ error: "Internal Server Error" });
   }
 };
@@ -73,12 +83,12 @@ export const updateLiveEvent = async (req: Request, res: Response) => {
     });
     
     res.json(event);
-  } catch (error: any) {
-    console.error("Error updating event:", error);
-    if (error.name === "ZodError") {
-       res.status(400).json({ error: error.errors });
-       return;
+  } catch (error) {
+    if (error instanceof ZodError) {
+      res.status(400).json({ error: error.issues[0]?.message || "Invalid live event data" });
+      return;
     }
+    console.error("Error updating event:", error);
     res.status(500).json({ error: "Internal Server Error" });
   }
 };
@@ -104,6 +114,7 @@ export const addStreamToEvent = async (req: Request, res: Response) => {
     const validatedData = liveStreamSchema.parse(req.body);
     
     const stream = await prisma.liveStream.create({
+      select: { id: true },
       data: {
         ...validatedData,
         eventId,
@@ -111,12 +122,12 @@ export const addStreamToEvent = async (req: Request, res: Response) => {
     });
     
     res.status(201).json(stream);
-  } catch (error: any) {
-    console.error("Error adding stream:", error);
-    if (error.name === "ZodError") {
-       res.status(400).json({ error: error.errors });
-       return;
+  } catch (error) {
+    if (error instanceof ZodError) {
+      res.status(400).json({ error: error.issues[0]?.message || "Invalid live event data" });
+      return;
     }
+    console.error("Error adding stream:", error);
     res.status(500).json({ error: "Internal Server Error" });
   }
 };

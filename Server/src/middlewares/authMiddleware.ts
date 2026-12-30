@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { fromNodeHeaders } from "better-auth/node";
-import { auth } from "../auth.js";
+import { auth, trustedOrigins } from "../auth.js";
 
 export interface AuthRequest extends Request {
   user?: {
@@ -34,7 +34,7 @@ export const authenticateSession = async (req: AuthRequest, res: Response, next:
     next();
   } catch (error) {
     console.error("Session lookup failed", error);
-    res.status(401).json({ error: "Access denied, invalid session" });
+    res.status(503).json({ error: "Session service temporarily unavailable" });
   }
 };
 
@@ -45,3 +45,16 @@ export const isAdmin = (req: AuthRequest, res: Response, next: NextFunction) => 
   }
   next();
 };
+
+/**
+ * Cookie-authenticated mutations need an explicit origin check in addition to
+ * the session cookie's SameSite policy.
+ */
+export function requireTrustedOrigin(req: Request, res: Response, next: NextFunction) {
+  const origin = req.headers.origin;
+  if (origin && !trustedOrigins.includes(origin.replace(/\/+$/, ""))) {
+    res.status(403).json({ error: "Origin not allowed" });
+    return;
+  }
+  next();
+}

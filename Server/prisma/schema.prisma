@@ -24,7 +24,7 @@ model User {
   gender             Gender?
   role               Role      @default(USER)
   createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  updatedAt          DateTime  @default(now()) @updatedAt
   // Legacy column. Existing hashes were copied into credential accounts;
   // kept nullable until a later cleanup migration drops it.
   password           String?
@@ -95,6 +95,8 @@ model LiveEvent {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   streams     LiveStream[]
+
+  @@index([createdAt])
 }
 
 model LiveStream {
@@ -113,6 +115,8 @@ model LiveStream {
   origin     String?
   userAgent  String?
   createdAt  DateTime  @default(now())
+
+  @@index([eventId])
 }
 
 enum EventStatus {

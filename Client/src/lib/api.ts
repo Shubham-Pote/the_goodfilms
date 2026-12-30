@@ -39,3 +39,14 @@ export async function readError(response: Response, fallback: string): Promise<s
   }
   return fallback;
 }
+
+export async function requestJson<T>(path: string, fallback: string, options: RequestInit = {}): Promise<T> {
+  const timeout = AbortSignal.timeout(15_000);
+  const response = await fetch(apiUrl(path), {
+    credentials: "include",
+    ...options,
+    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
+  });
+  if (!response.ok) throw new Error(await readError(response, fallback));
+  return response.json();
+}

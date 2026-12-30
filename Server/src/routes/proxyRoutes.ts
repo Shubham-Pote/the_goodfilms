@@ -1,83 +1,62 @@
 import { Router } from "express";
+import { pipeline } from "node:stream/promises";
+import { prisma } from "../db.js";
 
 const router = Router();
 
-// Handle CORS preflight
-router.options("/", (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "*");
-  res.status(204).end();
-});
-
 router.all("/", async (req, res) => {
-  const targetUrl = req.query.url as string;
-  if (!targetUrl) {
-    return res.status(400).json({ error: "URL is required" });
+  const { streamId, url } = req.query;
+  if (typeof streamId !== "string" || typeof url !== "string" || !URL.canParse(url)) {
+    return res.status(400).json({ error: "A stream and URL are required" });
+  }
+  const target = new URL(url);
+  if (!["https:", "http:"].includes(target.protocol) || target.username || target.password) {
+    return res.sendStatus(400);
   }
 
-  const referer = req.query.referer as string | undefined;
-  const origin = req.query.origin as string | undefined;
-  const userAgent = (req.query.userAgent as string) || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-  const cookie = req.query.cookie as string | undefined;
-
+  const controller = new AbortController();
+  res.on("close", () => controller.abort());
   try {
-    const fetchHeaders: Record<string, string> = {
-      "User-Agent": userAgent,
-      "Accept": "*/*",
-      "Accept-Language": "en-US,en;q=0.9",
-      "Sec-Fetch-Dest": "empty",
-      "Sec-Fetch-Mode": "cors",
-      "Sec-Fetch-Site": "cross-site",
-      "Pragma": "no-cache",
-      "Cache-Control": "no-cache"
-    };
-    
-    if (referer) fetchHeaders["Referer"] = referer;
-    if (origin) fetchHeaders["Origin"] = origin;
-    if (cookie) fetchHeaders["Cookie"] = cookie;
-    
-    // Pass along content-type for POST/PUT requests
-    if (req.headers["content-type"]) {
-      fetchHeaders["Content-Type"] = req.headers["content-type"] as string;
+    const stream = await prisma.liveStream.findUnique({
+      where: { id: streamId },
+      select: { streamUrl: true, licenseUrl: true, referer: true, origin: true, cookie: true, userAgent: true },
+    });
+    if (!stream) return res.sendStatus(404);
+
+    const isLicense = stream.licenseUrl && target.href === new URL(stream.licenseUrl).href;
+    const isMedia = target.origin === new URL(stream.streamUrl).origin;
+    if (!isLicense && !isMedia) return res.sendStatus(403);
+    if (req.method !== "GET" && req.method !== "HEAD" && !(isLicense && req.method === "POST")) {
+      return res.sendStatus(405);
     }
 
-    const fetchOptions: RequestInit = {
+    const headers = new Headers({ "User-Agent": stream.userAgent || "Mozilla/5.0" });
+    if (stream.referer) headers.set("Referer", stream.referer);
+    if (stream.origin) headers.set("Origin", stream.origin);
+    if (stream.cookie) headers.set("Cookie", stream.cookie);
+    if (req.headers.range) headers.set("Range", req.headers.range);
+    if (req.headers["content-type"]) headers.set("Content-Type", req.headers["content-type"]);
+
+    const response = await fetch(target, {
       method: req.method,
-      headers: fetchHeaders,
-    };
-
-    // Include body for methods that allow it
-    if (req.method !== "GET" && req.method !== "HEAD") {
-      const chunks = [];
-      for await (const chunk of req) {
-        chunks.push(chunk);
-      }
-      fetchOptions.body = Buffer.concat(chunks);
+      headers,
+      body: req.method === "POST" ? req.body : undefined,
+      redirect: "error",
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]),
+    });
+    res.status(response.status).set({
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+    });
+    for (const name of ["content-type", "content-range", "accept-ranges"]) {
+      const value = response.headers.get(name);
+      if (value) res.set(name, value);
     }
-
-    const response = await fetch(targetUrl, fetchOptions);
-
-    // Read the full body into a buffer first
-    const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    // Only copy safe headers — specifically content-type
-    const contentType = response.headers.get("content-type");
-    if (contentType) {
-      res.setHeader("Content-Type", contentType);
-    }
-
-    // Set CORS headers
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PUT, DELETE");
-    res.setHeader("Access-Control-Allow-Headers", "*");
-
-    // Send as a simple, clean response
-    res.status(response.status).send(buffer);
-  } catch (error: any) {
-    console.error("Proxy error:", error.message);
-    res.status(500).json({ error: "Proxy request failed", details: error.message });
+    if (!response.body) return res.end();
+    await pipeline(response.body, res);
+  } catch {
+    if (!res.headersSent && !res.destroyed) res.status(502).json({ error: "Stream unavailable" });
   }
 });
 

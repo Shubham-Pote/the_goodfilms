@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiUrl, readError } from "@/lib/api";
+import { requestJson } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import { UserAvatar } from "@/components/UserAvatar";
 
@@ -63,24 +63,23 @@ export function Profile() {
     setGender(data.user.gender ?? "");
   }, []);
 
-  const loadProfile = useCallback(async () => {
+  const loadProfile = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setLoadError("");
     try {
-      const response = await fetch(apiUrl("/api/profile"), { credentials: "include" });
-      if (!response.ok) {
-        throw new Error(await readError(response, "Could not load your profile."));
-      }
-      applyProfile(await response.json());
+      const data = await requestJson<ProfileData>("/api/profile", "Could not load your profile.", { signal });
+      if (!signal?.aborted) applyProfile(data);
     } catch (err) {
-      setLoadError(err instanceof TypeError ? "Couldn't reach the profile service. Please try again." : err instanceof Error ? err.message : "Could not load your profile.");
+      if (!signal?.aborted) setLoadError(err instanceof TypeError ? "Couldn't reach the profile service. Please try again." : err instanceof Error ? err.message : "Could not load your profile.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [applyProfile]);
 
   useEffect(() => {
-    void loadProfile();
+    const controller = new AbortController();
+    void loadProfile(controller.signal);
+    return () => controller.abort();
   }, [loadProfile]);
 
   useEffect(() => {
@@ -105,14 +104,11 @@ export function Profile() {
     setDetailsNotice(null);
     setSavingDetails(true);
     try {
-      const response = await fetch(apiUrl("/api/profile"), {
+      const data = await requestJson<{ user: ProfileUser }>("/api/profile", "Could not save your profile.", {
         method: "PATCH",
-        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, description, gender: gender || null }),
       });
-      if (!response.ok) throw new Error(await readError(response, "Could not save your profile."));
-      const data = await response.json();
       setProfile((previous) => (previous ? { ...previous, user: { ...previous.user, ...data.user } } : previous));
       setName(data.user.name ?? "");
       setDescription(data.user.description ?? "");

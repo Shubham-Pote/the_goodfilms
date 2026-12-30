@@ -131,7 +131,7 @@ export function OpeningSequence({ active, onExited }: OpeningSequenceProps) {
       .to(markRef.current, { opacity: 0, scale: 1.06, duration: 0.42 }, 0.02)
       .to(root, { opacity: 0, duration: 0.5, ease: "power2.inOut" }, 0.12);
 
-    return () => timeline.kill();
+    return () => { timeline.kill(); };
   }, [exiting]);
 
   return (

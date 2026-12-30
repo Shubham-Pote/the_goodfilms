@@ -78,11 +78,19 @@ function AuthErrorParam({ message }: { message: string }) {
   );
 }
 
+function rememberedUsername() {
+  try {
+    return localStorage.getItem("remembered_username") || "";
+  } catch {
+    return "";
+  }
+}
+
 export function Login() {
   const { error: sessionError } = useAuth();
-  const [username, setUsername] = useState(() => localStorage.getItem("remembered_username") || "");
+  const [username, setUsername] = useState(rememberedUsername);
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(() => !!localStorage.getItem("remembered_username"));
+  const [remember, setRemember] = useState(!!username);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -123,8 +131,12 @@ export function Login() {
         }
         throw new Error(message || "Sign-in failed. Please try again.");
       }
-      if (remember) localStorage.setItem("remembered_username", username);
-      else localStorage.removeItem("remembered_username");
+      try {
+        if (remember) localStorage.setItem("remembered_username", username);
+        else localStorage.removeItem("remembered_username");
+      } catch {
+        // Saving the username is optional after a successful sign-in.
+      }
       navigate(returnTo, { replace: true });
     } catch (err) {
       setError(err instanceof TypeError ? "Couldn't reach the sign-in service. Please try again." : err instanceof Error ? err.message : "Sign-in failed.");

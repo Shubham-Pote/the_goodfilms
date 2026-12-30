@@ -2,13 +2,7 @@ import { useEffect, useRef, useState } from "react";
 // @ts-ignore
 import shaka from "shaka-player/dist/shaka-player.ui.js";
 import "shaka-player/dist/controls.css";
-// @ts-ignore
-import muxjs from "mux.js";
 import { apiUrl } from "@/lib/api";
-
-if (typeof window !== "undefined") {
-  (window as any).muxjs = muxjs;
-}
 
 interface ShakaPlayerProps {
   streamUrl: string;
@@ -16,14 +10,12 @@ interface ShakaPlayerProps {
   drmKeyId?: string;
   drmKey?: string;
   licenseUrl?: string;
-  referer?: string;
-  cookie?: string;
-  origin?: string;
-  userAgent?: string;
+  streamId: string;
+  requiresProxy: boolean;
   className?: string;
 }
 
-export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl, referer, cookie, origin, userAgent, className = "aspect-video rounded-lg border border-white/10" }: ShakaPlayerProps) {
+export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl, streamId, requiresProxy, className = "aspect-video rounded-lg border border-white/10" }: ShakaPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const uiContainerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
@@ -32,13 +24,18 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
   const [corsBlocked, setCorsBlocked] = useState(false);
   const [forceProxy, setForceProxy] = useState(false);
 
-  // Auto-hide error toast after 5 seconds
+  const [attempt, setAttempt] = useState(0);
+  function retry() {
+    setError(null);
+    setCorsBlocked(false);
+    setAttempt((previous) => previous + 1);
+  }
+
   useEffect(() => {
-    if (error) {
-      const timer = setTimeout(() => setError(null), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [error]);
+    if (!error && !corsBlocked) return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [error, corsBlocked]);
 
   useEffect(() => {
     // Install built-in polyfills to patch browser incompatibilities.
@@ -69,6 +66,10 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
 
       const player = new shaka.Player();
       await player.attach(videoRef.current);
+      if (destroyed) {
+        await player.destroy();
+        return;
+      }
       playerRef.current = player;
 
       // Initialize the Shaka Player UI Overlay
@@ -90,9 +91,7 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
       
       // Listen for error events.
       player.addEventListener('error', (event: any) => {
-        if (event.detail.code !== 6006) {
-          console.error('Error code', event.detail.code, 'object', event.detail);
-        }
+        if (destroyed || event.detail.severity === shaka.util.Error.Severity.RECOVERABLE) return;
         if (event.detail.code === 7002) {
           setError("The broadcast appears to have ended or is experiencing network delays.");
         } else if (event.detail.code === 6012) {
@@ -102,11 +101,7 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
         }
       });
 
-      // Dynamically decide if we need a proxy. 
-      // If the stream requires DRM, custom headers, or specific spoofing, we MUST use the proxy.
-      // Otherwise, we fetch directly from the browser to bypass Datacenter IP blocks for standard streams.
-      // If user clicked "Try with Proxy", forceProxy overrides the decision.
-      const needsProxy = forceProxy || Boolean(drmScheme || drmKey || referer || cookie || origin || userAgent);
+      const needsProxy = forceProxy || requiresProxy || Boolean(drmScheme || drmKey);
 
       // Network request filter: route requests through the backend proxy when needed
       player.getNetworkingEngine()?.registerRequestFilter((type: any, request: any) => {
@@ -121,19 +116,14 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
         }
 
         if (needsProxy && request.uris[0] && !request.uris[0].includes('/api/proxy')) {
-          const params = new URLSearchParams();
-          params.append("url", request.uris[0]);
-          if (referer) params.append("referer", referer);
-          if (origin) params.append("origin", origin);
-          if (userAgent) params.append("userAgent", userAgent);
-          if (cookie) params.append("cookie", cookie);
-          
+          const params = new URLSearchParams({ streamId, url: request.uris[0] });
+          request.allowCrossSiteCredentials = true;
           request.uris[0] = apiUrl(`/api/proxy?${params.toString()}`);
         }
       });
 
       // Response filter: restore original URI so Shaka resolves relative segment paths correctly
-      player.getNetworkingEngine()?.registerResponseFilter((type: any, response: any) => {
+      player.getNetworkingEngine()?.registerResponseFilter((_type: unknown, response: { uri?: string }) => {
         if (response.uri && response.uri.includes('/api/proxy')) {
           try {
             const urlObj = new URL(response.uri, window.location.origin);
@@ -171,7 +161,6 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
           rebufferingGoal: 2,      // Resume playback much faster (2s instead of 5s) after a stall
           bufferBehind: 30,        // Keep 30 seconds behind for seeking back smoothly
           lowLatencyMode: true,    // Enable LL-HLS and LL-DASH support
-          jumpLargeGaps: true,     // Smooth streaming: Automatically skip missing segments instead of freezing
           inaccurateManifestTolerance: 0.1, // Tolerate slight manifest timing errors without stalling
           stallEnabled: true,      // Actively detect if the browser's video decoder gets stuck
           stallThreshold: 1,       // Consider it a stall if the video freezes for 1 second despite having buffer
@@ -191,12 +180,6 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
             autoCorrectDrift: true, // Prevent the player from falling out of sync with live edges
           }
         },
-        abr: {
-          enabled: true,
-          defaultBandwidthEstimate: 100000000, // Start with high bandwidth (100Mbps) for highest quality initial load
-          switchInterval: 1,                 // Aggressively check for quality changes every 1s (down from 2s)
-          bandwidthDowngradeTarget: 0.85,    // Keep a safer margin to prevent buffering when bandwidth drops
-        }
       });
 
       // Clear any previous error before loading
@@ -206,11 +189,8 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
       try {
         await player.load(streamUrl);
       } catch (e: any) {
-        if (destroyed) return; // Don't set errors if we're already cleaning up
-        if (e.code !== 6006) {
-          console.error('Error code', e.code, 'object', e);
-        }
-        
+        if (destroyed) return;
+
         // Detect CORS / network block errors when NOT using proxy
         // Error 1001 = BAD_HTTP_STATUS on manifest, 1002 = HTTP_ERROR
         if (!needsProxy && (e.code === 1001 || e.code === 1002)) {
@@ -230,7 +210,9 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
       }
     };
 
-    initPlayer();
+    initPlayer().catch(() => {
+      if (!destroyed) setError("Could not initialize the video player.");
+    });
 
     return () => {
       destroyed = true;
@@ -243,7 +225,7 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
         playerRef.current = null;
       }
     };
-  }, [streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl, referer, cookie, origin, userAgent, forceProxy]);
+  }, [streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl, streamId, requiresProxy, forceProxy, attempt]);
 
   // CORS Blocked Fallback UI
   if (corsBlocked) {
@@ -284,6 +266,8 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
             </svg>
           </a>
 
+          <button type="button" onClick={retry}>Retry stream</button>
+
           {/* Try with Proxy Button */}
           <button
             onClick={() => {
@@ -318,7 +302,8 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
           <div className="flex-1 text-sm font-medium">
             {error}
           </div>
-          <button 
+          <button type="button" onClick={retry} className="shrink-0 underline">Try again</button>
+          <button
             onClick={() => setError(null)} 
             className="text-red-300 hover:text-white p-1 rounded-md transition-colors bg-red-500/20 hover:bg-red-500/40 shrink-0"
             aria-label="Dismiss"
@@ -331,6 +316,8 @@ export function ShakaPlayer({ streamUrl, drmScheme, drmKeyId, drmKey, licenseUrl
         ref={videoRef}
         className="w-full h-full object-contain"
         autoPlay
+        playsInline
+        onPlaying={() => setError(null)}
       />
     </div>
   );

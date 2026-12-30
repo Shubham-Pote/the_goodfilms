@@ -1,44 +1,41 @@
-import { useEffect, useState } from "react";
-import { Plus, Trash2, Edit, ChevronDown, ChevronUp, Link as LinkIcon } from "lucide-react";
+import { useState } from "react";
+import { Plus, Trash2, Edit, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { apiUrl } from "@/lib/api";
-
-interface LiveStream {
-  id: string;
-  name: string;
-  streamUrl: string;
-  streamType: string;
-  drmKeyId?: string;
-  drmKey?: string;
-}
-
-interface LiveEvent {
-  id: string;
-  title: string;
-  description: string;
-  thumbnail: string;
-  status: "UPCOMING" | "LIVE" | "ENDED";
-  streams: LiveStream[];
-}
+import { liveAdmin, useLiveEvents, type EventStatus, type LiveEvent } from "@/lib/live";
 
 export function LiveAdminPage() {
-  const [events, setEvents] = useState<LiveEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: events = [], isPending: loading, error: loadError, refetch } = useLiveEvents();
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function save(change: () => Promise<unknown>, onSuccess?: () => void) {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await change();
+      onSuccess?.();
+      await refetch();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save changes.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   // Form states
   const [newEventTitle, setNewEventTitle] = useState("");
   const [newEventDesc, setNewEventDesc] = useState("");
   const [newEventThumb, setNewEventThumb] = useState("");
-  const [newEventStatus, setNewEventStatus] = useState<"UPCOMING" | "LIVE" | "ENDED">("UPCOMING");
+  const [newEventStatus, setNewEventStatus] = useState<EventStatus>("UPCOMING");
 
   // Edit Event states
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editEventTitle, setEditEventTitle] = useState("");
   const [editEventDesc, setEditEventDesc] = useState("");
   const [editEventThumb, setEditEventThumb] = useState("");
-  const [editEventStatus, setEditEventStatus] = useState<"UPCOMING" | "LIVE" | "ENDED">("UPCOMING");
+  const [editEventStatus, setEditEventStatus] = useState<EventStatus>("UPCOMING");
   
   // Stream form
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
@@ -54,52 +51,21 @@ export function LiveAdminPage() {
   const [userAgent, setUserAgent] = useState("");
 
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
-  const [adminFilter, setAdminFilter] = useState<"ALL" | "LIVE" | "UPCOMING" | "ENDED">("ALL");
-
-  const fetchEvents = async () => {
-    try {
-      const res = await fetch(apiUrl("/api/live"), {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Live administration is unavailable.");
-      const data = await res.json();
-      setEvents(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load events.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchEvents();
-  }, []);
+  const [adminFilter, setAdminFilter] = useState<"ALL" | EventStatus>("ALL");
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const res = await fetch(apiUrl("/api/live"), {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          title: newEventTitle,
-          description: newEventDesc,
-          thumbnail: newEventThumb,
-          status: newEventStatus
-        })
-      });
-      if (!res.ok) throw new Error("Failed to create event");
+    await save(() => liveAdmin.create({
+      title: newEventTitle,
+      description: newEventDesc,
+      thumbnail: newEventThumb,
+      status: newEventStatus
+    }), () => {
       setNewEventTitle("");
       setNewEventDesc("");
       setNewEventThumb("");
       setNewEventStatus("UPCOMING");
-      fetchEvents();
-    } catch (err: any) {
-      setError(err.message);
-    }
+    });
   };
 
   const handleEditEventClick = (event: LiveEvent) => {
@@ -113,65 +79,41 @@ export function LiveAdminPage() {
   const handleUpdateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingEventId) return;
-    try {
-      const res = await fetch(apiUrl(`/api/live/${editingEventId}`), {
-        method: "PUT",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          title: editEventTitle,
-          description: editEventDesc,
-          thumbnail: editEventThumb,
-          status: editEventStatus
-        })
-      });
-      if (!res.ok) throw new Error("Failed to update event");
+    await save(() => liveAdmin.update(editingEventId, {
+      title: editEventTitle,
+      description: editEventDesc,
+      thumbnail: editEventThumb,
+      status: editEventStatus
+    }), () => {
       setEditingEventId(null);
-      fetchEvents();
-    } catch (err: any) {
-      setError(err.message);
-    }
+    });
   };
 
   const handleDeleteEvent = async (id: string) => {
     if (!confirm("Are you sure you want to delete this event?")) return;
-    try {
-      await fetch(apiUrl(`/api/live/${id}`), {
-        method: "DELETE",
-        credentials: "include",
-      });
-      fetchEvents();
-    } catch (err) {
-      console.error(err);
-    }
+    await save(() => liveAdmin.remove(id));
   };
 
   const handleAddStream = async (e: React.FormEvent, eventId: string) => {
     e.preventDefault();
-    try {
-      const res = await fetch(apiUrl(`/api/live/${eventId}/streams`), {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          name: streamName,
-          streamUrl,
-          streamType,
-          drmScheme: drmScheme !== "None" ? drmScheme : undefined,
-          drmKeyId: (drmScheme === "ClearKey" && clearKeyString.includes(":")) ? clearKeyString.split(":")[0]?.trim() : undefined,
-          drmKey: (drmScheme === "ClearKey" && clearKeyString.includes(":")) ? clearKeyString.split(":")[1]?.trim() : undefined,
-          licenseUrl: licenseUrl || undefined,
-          referer: referer || undefined,
-          cookie: cookie || undefined,
-          origin: origin || undefined,
-          userAgent: userAgent || undefined
-        })
-      });
-      if (!res.ok) throw new Error("Failed to add stream");
+    const [keyId, key, extra] = clearKeyString.split(":").map((value) => value.trim());
+    if (drmScheme === "ClearKey" && (!keyId || !key || extra !== undefined)) {
+      setError("Enter the key ID and key separated by a colon.");
+      return;
+    }
+    await save(() => liveAdmin.addStream(eventId, {
+      name: streamName,
+      streamUrl,
+      streamType,
+      drmScheme: drmScheme !== "None" ? drmScheme : undefined,
+      drmKeyId: drmScheme === "ClearKey" ? keyId : undefined,
+      drmKey: drmScheme === "ClearKey" ? key : undefined,
+      licenseUrl: drmScheme === "Widevine" ? licenseUrl : undefined,
+      referer: referer || undefined,
+      cookie: cookie || undefined,
+      origin: origin || undefined,
+      userAgent: userAgent || undefined
+    }), () => {
       setStreamName("");
       setStreamUrl("");
       setDrmScheme("None");
@@ -182,23 +124,12 @@ export function LiveAdminPage() {
       setOrigin("");
       setUserAgent("");
       setActiveEventId(null);
-      fetchEvents();
-    } catch (err: any) {
-      setError(err.message);
-    }
+    });
   };
 
   const handleDeleteStream = async (streamId: string) => {
     if (!confirm("Delete stream?")) return;
-    try {
-      await fetch(apiUrl(`/api/live/streams/${streamId}`), {
-        method: "DELETE",
-        credentials: "include",
-      });
-      fetchEvents();
-    } catch (err) {
-      console.error(err);
-    }
+    await save(() => liveAdmin.removeStream(streamId));
   };
 
   const getStatusDot = (status: string) => {
@@ -241,11 +172,11 @@ export function LiveAdminPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className="text-xs text-muted-foreground">Title</label>
-                <Input placeholder="Event Title" aria-label="Title" value={newEventTitle} onChange={e => setNewEventTitle(e.target.value)} required className="bg-transparent border-border focus:border-white rounded-md h-10 px-3 text-sm" />
+                <Input placeholder="Event Title" aria-label="Title" pattern=".*\S.*" value={newEventTitle} onChange={e => setNewEventTitle(e.target.value)} required className="bg-transparent border-border focus:border-white rounded-md h-10 px-3 text-sm" />
               </div>
               <div className="space-y-2">
                 <label className="text-xs text-muted-foreground">Status</label>
-                <select aria-label="Status" value={newEventStatus} onChange={e => setNewEventStatus(e.target.value as any)} className="w-full bg-transparent border border-border focus:border-primary rounded-md h-10 px-3 text-sm text-foreground">
+                <select aria-label="Status" value={newEventStatus} onChange={e => setNewEventStatus(e.target.value as EventStatus)} className="w-full bg-transparent border border-border focus:border-primary rounded-md h-10 px-3 text-sm text-foreground">
                   <option className="bg-zinc-900 text-white" value="UPCOMING">UPCOMING</option>
                   <option className="bg-zinc-900 text-white" value="LIVE">LIVE</option>
                   <option className="bg-zinc-900 text-white" value="ENDED">ENDED</option>
@@ -265,7 +196,7 @@ export function LiveAdminPage() {
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-6 text-sm font-medium">
+              <Button disabled={saving} type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-6 text-sm font-medium">
                 Create Event
               </Button>
             </div>
@@ -279,10 +210,10 @@ export function LiveAdminPage() {
             
             {/* Admin Filter Tabs */}
             <div className="filter-group" role="group" aria-label="Filter events">
-              {["ALL", "LIVE", "UPCOMING", "ENDED"].map((status) => (
+              {(["ALL", "LIVE", "UPCOMING", "ENDED"] as const).map((status) => (
                 <button
                   key={status}
-                  onClick={() => setAdminFilter(status as any)}
+                  onClick={() => setAdminFilter(status)}
                   aria-pressed={adminFilter === status}
                   className={`rounded px-3 font-semibold ${
                     adminFilter === status 
@@ -296,7 +227,9 @@ export function LiveAdminPage() {
             </div>
           </div>
 
-          {events.length === 0 ? (
+          {loadError ? (
+            <p role="alert">{loadError.message} <Button onClick={() => void refetch()}>Try again</Button></p>
+          ) : events.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground text-sm border border-border border-dashed rounded-lg">
               No events configured.
             </div>
@@ -316,8 +249,8 @@ export function LiveAdminPage() {
                                   <button type="button" onClick={() => setEditingEventId(null)} className="text-xs text-muted-foreground hover:text-white">Cancel</button>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
-                                  <Input aria-label="Title" value={editEventTitle} onChange={e => setEditEventTitle(e.target.value)} required className="bg-background border-border h-9 rounded-md text-sm" />
-                                  <select aria-label="Status" value={editEventStatus} onChange={e => setEditEventStatus(e.target.value as any)} className="bg-background border border-border h-9 rounded-md px-3 text-sm text-white outline-none">
+                                  <Input aria-label="Title" pattern=".*\S.*" value={editEventTitle} onChange={e => setEditEventTitle(e.target.value)} required className="bg-background border-border h-9 rounded-md text-sm" />
+                                  <select aria-label="Status" value={editEventStatus} onChange={e => setEditEventStatus(e.target.value as EventStatus)} className="bg-background border border-border h-9 rounded-md px-3 text-sm text-white outline-none">
                                     <option className="bg-zinc-900 text-white" value="UPCOMING">UPCOMING</option>
                                     <option className="bg-zinc-900 text-white" value="LIVE">LIVE</option>
                                     <option className="bg-zinc-900 text-white" value="ENDED">ENDED</option>
@@ -326,7 +259,7 @@ export function LiveAdminPage() {
                                 <Input placeholder="Description" aria-label="Description" value={editEventDesc} onChange={e => setEditEventDesc(e.target.value)} className="bg-background border-border h-9 rounded-md text-sm" />
                                 <Input placeholder="Thumbnail URL" aria-label="Thumbnail URL" value={editEventThumb} onChange={e => setEditEventThumb(e.target.value)} className="bg-background border-border h-9 rounded-md text-sm" />
                                 <div className="flex justify-end">
-                                  <Button type="submit" size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 text-xs">Save</Button>
+                                  <Button disabled={saving} type="submit" size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 text-xs">Save</Button>
                                 </div>
                               </form>
                             </div>
@@ -348,7 +281,7 @@ export function LiveAdminPage() {
                                 <button onClick={(e) => { e.stopPropagation(); handleEditEventClick(event); }} aria-label={`Edit ${event.title}`} className="text-muted-foreground hover:text-white transition-colors">
                                   <Edit size={14} />
                                 </button>
-                                <button onClick={(e) => { e.stopPropagation(); handleDeleteEvent(event.id); }} aria-label={`Delete ${event.title}`} className="text-muted-foreground hover:text-red-500 transition-colors">
+                                <button disabled={saving} onClick={(e) => { e.stopPropagation(); handleDeleteEvent(event.id); }} aria-label={`Delete ${event.title}`} className="text-muted-foreground hover:text-red-500 transition-colors">
                                   <Trash2 size={14} />
                                 </button>
                               </div>
@@ -383,7 +316,7 @@ export function LiveAdminPage() {
                                           {stream.streamUrl}
                                         </div>
                                       </div>
-                                      <button onClick={() => handleDeleteStream(stream.id)} aria-label={`Delete stream ${stream.name}`} className="text-muted-foreground hover:text-red-500 pt-1 shrink-0">
+                                      <button disabled={saving} onClick={() => handleDeleteStream(stream.id)} aria-label={`Delete stream ${stream.name}`} className="text-muted-foreground hover:text-red-500 pt-1 shrink-0">
                                         <Trash2 size={14} />
                                       </button>
                                     </div>
@@ -403,11 +336,11 @@ export function LiveAdminPage() {
                                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                         <div className="md:col-span-2 space-y-1.5">
                                           <label className="text-xs text-muted-foreground">Name</label>
-                                          <Input placeholder="Stream Name" aria-label="Stream name" value={streamName} onChange={e => setStreamName(e.target.value)} required className="bg-transparent border-border h-9 rounded-md text-sm focus:border-white" />
+                                          <Input placeholder="Stream Name" aria-label="Stream name" pattern=".*\S.*" value={streamName} onChange={e => setStreamName(e.target.value)} required className="bg-transparent border-border h-9 rounded-md text-sm focus:border-white" />
                                         </div>
                                         <div className="space-y-1.5">
                                           <label className="text-xs text-muted-foreground">Type</label>
-                                          <select aria-label="Stream type" value={streamType} onChange={e => setStreamType(e.target.value as any)} className="w-full bg-transparent border border-border h-9 px-3 rounded-md text-sm text-foreground focus:border-primary">
+                                          <select aria-label="Stream type" value={streamType} onChange={e => setStreamType(e.target.value as typeof streamType)} className="w-full bg-transparent border border-border h-9 px-3 rounded-md text-sm text-foreground focus:border-primary">
                                             <option className="bg-zinc-900 text-white" value="DASH">DASH (.mpd)</option>
                                             <option className="bg-zinc-900 text-white" value="HLS">HLS (.m3u8)</option>
                                           </select>
@@ -416,7 +349,7 @@ export function LiveAdminPage() {
                                       <div className="space-y-1.5">
                                         <label className="text-xs text-muted-foreground">URL</label>
                                         <Input 
-                                          placeholder="Manifest URL" 
+                                          placeholder="Manifest URL" type="url" pattern="https?://.+"
                                           aria-label="Manifest URL" value={streamUrl}
                                           onChange={e => {
                                             const val = e.target.value;
@@ -453,17 +386,17 @@ export function LiveAdminPage() {
                                     <div className="space-y-3">
                                       <label className="text-xs text-muted-foreground">DRM Strategy</label>
                                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <select aria-label="DRM scheme" value={drmScheme} onChange={e => setDrmScheme(e.target.value as any)} className="w-full bg-transparent border border-border h-9 px-3 rounded-md text-sm text-white outline-none focus:border-white appearance-none">
+                                        <select aria-label="DRM scheme" value={drmScheme} onChange={e => setDrmScheme(e.target.value as typeof drmScheme)} className="w-full bg-transparent border border-border h-9 px-3 rounded-md text-sm text-white outline-none focus:border-white appearance-none">
                                           <option className="bg-zinc-900 text-white" value="None">None</option>
                                           <option className="bg-zinc-900 text-white" value="ClearKey">ClearKey</option>
                                           <option className="bg-zinc-900 text-white" value="Widevine">Widevine</option>
                                         </select>
                                         <div className="md:col-span-2">
                                           {drmScheme === "ClearKey" && (
-                                            <Input placeholder="KeyID:Key" value={clearKeyString} onChange={e => setClearKeyString(e.target.value)} className="bg-transparent border-border h-9 rounded-md text-sm font-mono focus:border-white" />
+                                            <Input placeholder="KeyID:Key" aria-label="Key ID and key" required value={clearKeyString} onChange={e => setClearKeyString(e.target.value)} className="bg-transparent border-border h-9 rounded-md text-sm font-mono focus:border-white" />
                                           )}
                                           {drmScheme === "Widevine" && (
-                                            <Input placeholder="License URL" aria-label="License URL" value={licenseUrl} onChange={e => setLicenseUrl(e.target.value)} className="bg-transparent border-border h-9 rounded-md text-sm font-mono focus:border-white" />
+                                            <Input placeholder="License URL" type="url" required pattern="https?://.+" aria-label="License URL" value={licenseUrl} onChange={e => setLicenseUrl(e.target.value)} className="bg-transparent border-border h-9 rounded-md text-sm font-mono focus:border-white" />
                                           )}
                                           {drmScheme === "None" && (
                                             <div className="h-9 flex items-center text-xs text-muted-foreground">No encryption.</div>
@@ -474,7 +407,7 @@ export function LiveAdminPage() {
 
                                     <div className="flex justify-end gap-3 pt-2">
                                       <button type="button" onClick={() => setActiveEventId(null)} className="text-xs text-zinc-400 hover:text-white px-3">Cancel</button>
-                                      <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 px-6 text-xs font-medium">Add Stream</Button>
+                                      <Button disabled={saving} type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 px-6 text-xs font-medium">Add Stream</Button>
                                     </div>
                                   </form>
                                 </div>

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight, Film, Search, X } from "lucide-react";
-import { TMDB_IMG, tmdbUrl } from "@/lib/tmdb";
-import type { PosterItem } from "./PosterLink";
+import { TMDB_IMG, useCollection, type CatalogItem } from "@/lib/tmdb";
+import { useAuth } from "./AuthProvider";
+import { recentSearches, rememberSearch, searchResults } from "@/lib/search";
 import { Button } from "./ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
@@ -24,29 +25,25 @@ export function SearchOverlay({ open, onClose, returnFocus }: {
 }
 
 function QuickSearch({ onClose }: { onClose: () => void }) {
+  const { user } = useAuth();
+  const [recent, setRecent] = useState(() => recentSearches(user?.id));
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<PosterItem[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [debounced, setDebounced] = useState("");
   const [selected, setSelected] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const term = query.trim();
 
+  const waiting = term !== debounced;
+  const { data, status: requestStatus } = useCollection(
+    debounced ? "/search/multi" : "/trending/all/day", !waiting, debounced ? { query: debounced } : undefined,
+  );
+  const status = waiting || requestStatus === "pending" ? "loading" : !data ? "error" : "ready";
+  const results = waiting ? [] : searchResults(data ?? [], term).slice(0, term ? 8 : 10);
+
   useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch(term ? tmdbUrl("/search/multi", { query: term }) : tmdbUrl("/trending/all/day"), { signal: controller.signal });
-        if (!response.ok) throw new Error("Search unavailable");
-        const data = await response.json();
-        const items: PosterItem[] = (data.results ?? []).filter((item: PosterItem) => item.poster_path && (item.media_type === "movie" || item.media_type === "tv"));
-        setResults(items.slice(0, term ? 8 : 10));
-        setStatus("ready");
-      } catch {
-        if (!controller.signal.aborted) setStatus("error");
-      }
-    }, term ? 250 : 0);
-    return () => { clearTimeout(timer); controller.abort(); };
+    const timer = setTimeout(() => setDebounced(term), term ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [term]);
 
   useEffect(() => {
@@ -56,18 +53,18 @@ function QuickSearch({ onClose }: { onClose: () => void }) {
   function updateQuery(value: string) {
     if (value.trim() !== term) {
       setSelected(-1);
-      setStatus("loading");
-      setResults([]);
     }
     setQuery(value);
   }
 
-  function openTitle(item: PosterItem) {
+  function openTitle(item: CatalogItem) {
+    rememberSearch(user?.id, term);
     onClose();
     navigate(`/title/${item.media_type || "movie"}/${item.id}`);
   }
 
   function openResults() {
+    rememberSearch(user?.id, term);
     onClose();
     navigate(`/search?q=${encodeURIComponent(term)}`);
   }
@@ -94,6 +91,26 @@ function QuickSearch({ onClose }: { onClose: () => void }) {
         <DialogClose asChild><Button variant="outline" type="button" size="sm" aria-label="Close search">Esc</Button></DialogClose>
       </form>
       <div className="max-h-[min(54dvh,420px)] overflow-y-auto py-2">
+        {!term && recent.length > 0 && (
+          <div className="px-4 pb-2">
+            <div className="flex items-center justify-between">
+              <p className="eyebrow">Recent searches</p>
+              <Button variant="ghost" size="sm" type="button" onClick={() => {
+                rememberSearch(user?.id);
+                setRecent([]);
+              }}>Clear</Button>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {recent.map((value) => (
+                <Button key={value} variant="outline" size="sm" type="button" className="max-w-full" onClick={() => {
+                  updateQuery(value);
+                  setDebounced(value);
+                  inputRef.current?.focus();
+                }}><span className="truncate">{value}</span></Button>
+              ))}
+            </div>
+          </div>
+        )}
         <p className="eyebrow px-4 py-2">{term ? "Matches" : "Trending now"}</p>
         {status !== "ready" || results.length === 0 ? (
           <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
