@@ -87,7 +87,8 @@ export function Header() {
   const links = user?.role === "ADMIN"
     ? [...destinations, { label: "Live Admin", path: "/admin/live" }]
     : destinations;
-  const tab = new URLSearchParams(location.search).get("tab");
+  const params = new URLSearchParams(location.search);
+  const tab = params.get("tab") || (params.has("genre") ? "movies" : "");
   const currentPath = location.pathname === "/" && tab ? `/?tab=${tab}` : location.pathname;
 
   const navigation = links.map(({ label, path }) => (

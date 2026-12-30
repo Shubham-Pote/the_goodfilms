@@ -121,7 +121,7 @@ function AppLayout() {
           </Routes>
         </Suspense>
       </RouteBoundary>
-      {!introComplete && <OpeningSequence active={!isPending} onExited={() => setIntroComplete(true)} />}
+      {!introComplete && <OpeningSequence active={isPending} onExited={() => setIntroComplete(true)} />}
     </div>
   );
 }

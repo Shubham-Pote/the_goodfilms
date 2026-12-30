@@ -1,0 +1,47 @@
+:root {
+  --signal: #ff5146;
+  --paper: #faf8f2;
+  --ink: #0b0b0b;
+}
+html, body { margin: 0; min-height: 100%; background-color: var(--ink); }
+.brand { display: block; flex: none; }
+.brand-mark {
+  display: block;
+  position: relative;
+  width: 49px;
+  aspect-ratio: 370 / 385;
+}
+/* Frame the lettering in the original 1000px square and isolate its full stop. */
+.brand-mark::before, .brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mask-image: url("./good-films.png");
+  mask-mode: luminance;
+  mask-repeat: no-repeat;
+  mask-size: 270.27027% 259.74026%;
+  mask-position: 34.44444% 49.26829%;
+  background: var(--paper);
+}
+.brand-mark::after {
+  background: var(--signal);
+  clip-path: circle(4.2% at 96.5% 96.5%);
+}
+@media (max-width: 850px) {
+  .header-inner .brand-mark { width: 42px; }
+}
+.opening-sequence {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+}
+.opening-sequence .brand-mark { width: clamp(112px, 14vw, 164px); }
+.opening-sequence.is-exiting { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .opening-sequence .brand-mark::after { animation: signal-pulse 1.25s ease-in-out infinite; }
+  .opening-sequence.is-exiting { opacity: 0; transition: opacity .32s ease; }
+  @keyframes signal-pulse { 50% { opacity: .25; } }
+}

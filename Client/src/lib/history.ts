@@ -74,6 +74,10 @@ async function database() {
   return connection ??= connect();
 }
 
+export const historyQuery = {
+  queryKey: ["watch-history"], queryFn: recentHistory, gcTime: 0, retry: false,
+};
+
 export async function recentHistory(): Promise<HistoryEntry[]> {
   const db = await database();
   if (!db) return legacyEntries().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 10);

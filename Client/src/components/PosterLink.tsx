@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Film } from "lucide-react";
 import { TMDB_IMG, posterSources, prefetchTitle, type CatalogItem } from "@/lib/tmdb";
 
-export const PosterLink = memo(function PosterLink({ item, mediaType = "movie" }: { item: CatalogItem; mediaType?: string }) {
+export const PosterLink = memo(function PosterLink({ item, mediaType = "movie", children }: { children?: React.ReactNode; item: CatalogItem; mediaType?: string }) {
   const title = item.title || item.name || "Untitled";
   const year = (item.release_date || item.first_air_date)?.slice(0, 4);
   const type = item.media_type || mediaType;
@@ -33,7 +33,7 @@ export const PosterLink = memo(function PosterLink({ item, mediaType = "movie" }
           onError={(event) => { event.currentTarget.hidden = true; }} />}
       </div>
       <span className="poster-title">{title}</span>
-      <span className="poster-meta">{type === "movie" ? "Film" : "Series"}{year && ` · ${year}`}</span>
+      {children ?? <span className="poster-meta">{type === "movie" ? "Film" : "Series"}{year && ` · ${year}`}</span>}
     </Link>
   );
 });
