@@ -7,7 +7,7 @@ import index from "./index.html";
 function resolveUpstream(): string {
   const configured = process.env.API_UPSTREAM_URL || process.env.BUN_PUBLIC_API_BASE_URL;
   const fallback = process.env.NODE_ENV === "production"
-    ? "https://the-goodfilmsbe.onrender.com"
+    ? "https://the-goodfilms-api.vercel.app"
     : "http://localhost:8080";
   return (configured || fallback).replace(/\/+$/, "");
 }
