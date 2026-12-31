@@ -44,20 +44,7 @@
 .movie-score { color: #e5e3da; }
 .movies .poster-skeleton { margin-bottom: 54px; }
 .movies .state-panel button { margin-left: 10px; }
-.film-footer { margin-top: clamp(60px,7vw,104px); border-top: 1px solid var(--border); }
-.footer-main,.footer-main nav,.footer-credits,.footer-credits a,.footer-main nav a { display: flex; }
-.footer-main { padding: clamp(35px,4vw,65px) 0; align-items: start; gap: 8vw; }
-.footer-main .brand-mark { width: clamp(82px,8vw,122px); }
-.footer-main nav { gap: 10vw; }
-.footer-main h2 { margin-bottom: 14px; color: #a5a5a2; font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; }
-.footer-main nav a { align-items: center; min-height: 32px; gap: 9px; font-weight: 650; font-size: .9rem; }
-.footer-main kbd { padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; font-size: .72rem; color: var(--muted-foreground); }
-.footer-main button { margin-left: auto; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: .85rem; }
-.footer-main button svg { border-radius: 50%; border: 1px solid #ffffff38; width: 46px; height: 46px; padding: 12px; transition: background .2s; }
-.footer-main button:hover svg { background: var(--signal); border-color: var(--signal); color: var(--ink); }
-.film-footer a:hover { color: var(--signal); }
-.footer-credits { justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 22px 0 max(26px,env(safe-area-inset-bottom)); border-top: 1px solid var(--border); color: #aba9a4; font-size: .78rem; }
-.footer-credits a { align-items: center; gap: 5px; }
+.movies { padding-block-end: max(48px, env(safe-area-inset-bottom)); }
 
 @media (max-width: 680px) {
   .film-mast { height: 124px; }
@@ -66,20 +53,14 @@
   .film-mast:has(.film-clear) a { display: none; }
   .film-filter { height: 36px; padding-inline: 12px; font-size: .78rem; }
   .movies .shelf-heading { gap: 3px; }
-  .movies .range-track,.footer-main button span,.footer-main kbd { display: none; }
+  .movies .range-track { display: none; }
   .movies .shelf h2 { font-size: clamp(23px,6.6vw,28px); }
   .movies .poster-title { font-size: .86rem; }
   .movie-facts { font-size: .72rem; }
-  .footer-main { display: grid; grid-template-columns: 1fr auto; gap: 32px; }
-  .footer-main nav { grid-row: 2; grid-column: 1/-1; gap: 0; }
-  .footer-main nav div { flex: 1; }
-  .footer-main nav a { min-height: 40px; }
-  .footer-main .brand-mark { width: 72px; }
-  .footer-credits { font-size: .72rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .film-mast img,.movies .poster-art img { animation: art-in .36s ease; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .movies *, .movies *::after,.app-header .desktop-nav a::after { transition: none !important; }
+  .movies *, .movies *::after { transition: none !important; }
 }

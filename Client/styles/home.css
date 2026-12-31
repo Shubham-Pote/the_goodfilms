@@ -7,18 +7,9 @@ body:has(.home) {
   background: var(--background);
 }
 .app-shell:has(.home) .app-header {
-  position: fixed; inset-inline: 0; border: 0;
-  background: linear-gradient(#0b0b0bf7, #0b0b0bd9);
+  position: fixed; inset-inline: 0;
 }
-@supports (animation-timeline: scroll()) {
-  .app-shell:has(.home) .app-header {
-    background: linear-gradient(#0b0b0bf2, #0b0b0b77 62%, transparent);
-    animation: shade-header linear both;
-    animation-timeline: scroll();
-    animation-range: 0 260px;
-  }
-  @keyframes shade-header { to { background-color: #0b0b0bf5; } }
-}
+.home .programme { padding-block-end: max(48px, env(safe-area-inset-bottom)); }
 .spotlight { position: relative; touch-action: pan-y pinch-zoom; overflow: clip; }
 .art-wash {
   position: absolute; inset: 12% 30% 0 -10%; z-index: -1; pointer-events: none;

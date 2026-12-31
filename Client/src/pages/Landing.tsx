@@ -1,5 +1,4 @@
 import { CatalogPoster } from "@/components/CatalogPoster";
-import { Footer } from "@/components/Footer";
 import { CatalogPage, TV_CATEGORIES, ANIME_CATEGORIES, GENRES } from "./Movies";
 import { DropdownMenu } from "radix-ui";
 import { useDailyProgramme } from "@/lib/programme";
@@ -319,7 +318,6 @@ function Home() {
         </section>
         <MovieRow {...ANIME_CATEGORIES[0]!} home showUnavailable={false} />
         <MovieRow title="Top Rated Movies" endpoint="/movie/top_rated" mediaType="movie" home showUnavailable={false} />
-        <Footer />
       </div>
     </main>
   );

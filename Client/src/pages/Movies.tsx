@@ -4,7 +4,6 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, SlidersHorizontal, X } from "lucide-react";
 import { MovieRow } from "@/components/Shelf";
-import { Footer } from "@/components/Footer";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { TMDB_IMG, useCollection } from "@/lib/tmdb";
@@ -177,7 +176,6 @@ export function CatalogPage({ tab }: { tab: "movies" | "tv" | "anime" }) {
         <MovieRow key={strip.endpoint} {...strip} movies anime={anime} showUnavailable={i === 0}
           title={strip.endpoint === "/tv/airing_today" ? `${strip.title} · ${today}` : strip.title} />
       ))}
-      <Footer />
     </main>
   );
 }

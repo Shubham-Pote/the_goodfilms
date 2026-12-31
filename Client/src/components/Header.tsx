@@ -22,6 +22,7 @@ const destinations = [
 ];
 
 export function Header() {
+  const [split, setSplit] = useState(() => window.scrollY > 48);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -31,6 +32,13 @@ export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+
+  useEffect(() => {
+    const update = () => setSplit(window.scrollY > 48);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   const logout = async () => {
     setMenuOpen(false);
@@ -101,52 +109,54 @@ export function Header() {
 
   return (
     <>
-      <header className="app-header">
+      <header className="app-header" data-split={split}>
         <div className="site-wrap header-inner">
-          <Brand />
-          <nav className="desktop-nav" aria-label="Main navigation">{navigation}</nav>
-          <div className="header-actions">
-            <Button ref={searchButton} variant="outline" className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search">
-              <Search size={17} /><span>Search</span><kbd>/</kbd>
-            </Button>
-            {user ? (
-              <DropdownMenu.Root open={accountOpen} onOpenChange={(open) => { setAccountError(""); setAccountOpen(open); }}>
-                <DropdownMenu.Trigger className="profile-trigger" aria-label={`Account menu for ${displayName}`}>
-                  <UserAvatar user={user} size={32} />
-                  <span className="account-name">{displayName}</span>
-                  <ChevronDown className="account-chevron" size={14} aria-hidden="true" />
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content className="account-dropdown" align="end" sideOffset={10} collisionPadding={12}>
-                    <DropdownMenu.Item className="account-dropdown-item" asChild>
-                      <Link to="/profile"><UserRound size={17} /> Profile</Link>
-                    </DropdownMenu.Item>
-                    {googleConnected !== true && (
-                      <DropdownMenu.Item className="account-dropdown-item" disabled={googleConnected === null || connectingGoogle} onSelect={(event) => { event.preventDefault(); void connectGoogle(); }}>
-                        <GoogleMark /> {connectingGoogle ? "Opening Google…" : "Connect Google"}
+          <div className="header-brand"><Brand /></div>
+          <div className="header-cluster">
+            <nav className="desktop-nav" aria-label="Main navigation">{navigation}</nav>
+            <div className="header-actions">
+              <Button ref={searchButton} variant="outline" className="search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search">
+                <Search size={17} /><span>Search</span><kbd>/</kbd>
+              </Button>
+              {user ? (
+                <DropdownMenu.Root open={accountOpen} onOpenChange={(open) => { setAccountError(""); setAccountOpen(open); }}>
+                  <DropdownMenu.Trigger className="profile-trigger" aria-label={`Account menu for ${displayName}`}>
+                    <UserAvatar user={user} size={32} />
+                    <span className="account-name">{displayName}</span>
+                    <ChevronDown className="account-chevron" size={14} aria-hidden="true" />
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content className="account-dropdown" align="end" sideOffset={10} collisionPadding={12}>
+                      <DropdownMenu.Item className="account-dropdown-item" asChild>
+                        <Link to="/profile"><UserRound size={17} /> Profile</Link>
                       </DropdownMenu.Item>
-                    )}
-                    <DropdownMenu.Separator className="account-dropdown-separator" />
-                    <DropdownMenu.Item className="account-dropdown-item account-logout" onSelect={() => void logout()}>
-                      <LogOut size={17} /> Sign out
-                    </DropdownMenu.Item>
-                    {(accountError || accountLookupFailed) && <p className="account-dropdown-error" role="alert">{accountError || "Could not check your Google connection."}</p>}
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
-            ) : (
-              <Button variant="ghost" className="desktop-account" asChild><Link to="/login">Sign in</Link></Button>
-            )}
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="menu-trigger" aria-label="Open navigation"><Menu size={22} /></Button>
-              </SheetTrigger>
-              <SheetContent className="mobile-sheet" aria-describedby={undefined}>
-                <SheetTitle>Explore</SheetTitle>
-                <nav aria-label="Main navigation">{navigation}</nav>
-                {!user && <div className="mobile-account"><Button asChild><Link to="/login" onClick={() => setMenuOpen(false)}>Sign in</Link></Button></div>}
-              </SheetContent>
-            </Sheet>
+                      {googleConnected !== true && (
+                        <DropdownMenu.Item className="account-dropdown-item" disabled={googleConnected === null || connectingGoogle} onSelect={(event) => { event.preventDefault(); void connectGoogle(); }}>
+                          <GoogleMark /> {connectingGoogle ? "Opening Google…" : "Connect Google"}
+                        </DropdownMenu.Item>
+                      )}
+                      <DropdownMenu.Separator className="account-dropdown-separator" />
+                      <DropdownMenu.Item className="account-dropdown-item account-logout" onSelect={() => void logout()}>
+                        <LogOut size={17} /> Sign out
+                      </DropdownMenu.Item>
+                      {(accountError || accountLookupFailed) && <p className="account-dropdown-error" role="alert">{accountError || "Could not check your Google connection."}</p>}
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              ) : (
+                <Button variant="ghost" className="desktop-account" asChild><Link to="/login">Sign in</Link></Button>
+              )}
+              <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="menu-trigger" aria-label="Open navigation"><Menu size={22} /></Button>
+                </SheetTrigger>
+                <SheetContent className="mobile-sheet" aria-describedby={undefined}>
+                  <SheetTitle>Explore</SheetTitle>
+                  <nav aria-label="Main navigation">{navigation}</nav>
+                  {!user && <div className="mobile-account"><Button asChild><Link to="/login" onClick={() => setMenuOpen(false)}>Sign in</Link></Button></div>}
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
         </div>
       </header>

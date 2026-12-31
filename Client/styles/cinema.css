@@ -48,21 +48,55 @@ button:disabled { cursor: default; }
 ::selection { background: var(--primary); color: var(--primary-foreground); }
 .app-shell { min-height: 100dvh; }
 .site-wrap { width: min(100%, 1680px); margin-inline: auto; padding-inline: var(--gutter); }
-.app-header { position: sticky; inset-block-start: 0; z-index: 40; background: #0b0b0bf5; box-shadow: 0 1px #ffffff10; }
-.header-inner { height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.desktop-nav { display: flex; align-self: stretch; gap: clamp(14px, 2vw, 34px); }
-.desktop-nav a { display: flex; align-items: center; border-block-end: 2px solid transparent; color: var(--muted-foreground); white-space: nowrap; font-size: .85rem; font-weight: 700; }
-.app-header :is(.profile-trigger,.search-trigger) {
-  border-color: transparent; background: transparent; box-shadow: none;
+.app-header { position: sticky; inset-block-start: 0; z-index: 40; pointer-events: none; }
+.header-inner {
+  height: 84px; display: grid; align-items: center;
+  grid-template-columns: minmax(0,1fr) max-content minmax(0,0fr) max-content minmax(0,1fr);
+  transition: grid-template-columns .65s cubic-bezier(.22,.85,.24,1);
 }
-.app-header :is(.desktop-nav a,.account-name,.search-trigger) { color: var(--paper); }
-.app-header .desktop-nav a:is([aria-current],:hover) { border-color: transparent; color: var(--primary); }
-
-.app-header .desktop-nav a { position: relative; }
-.app-header .desktop-nav a::after { content:""; position: absolute; inset: auto 0 13px; height: 2px; background: var(--primary); transform: scaleX(0); transition: transform .26s; }
-.app-header .desktop-nav a:is(:hover,:focus-visible,[aria-current])::after { transform: scaleX(.65); }
+.header-brand, .header-cluster {
+  display: flex; align-items: center; height: 60px; border: 1px solid #ffffff24;
+  background: color-mix(in srgb, var(--ink) 48%, transparent);
+  backdrop-filter: blur(16px) saturate(1.2); pointer-events: auto;
+  transition: border-radius .5s cubic-bezier(.22,.85,.24,1), background-color .35s, border-color .35s, box-shadow .35s;
+}
+.header-brand {
+  grid-column: 2; width: 76px; justify-content: center; position: relative;
+  border-inline-end-color: transparent; border-radius: 999px 0 0 999px;
+}
+.header-brand .brand-mark { width: 39px; }
+.header-brand::after {
+  content: ""; position: absolute; inset-block: 17px; inset-inline-end: -1px; width: 1px;
+  background: #ffffff24; transition: opacity .25s;
+}
+.header-cluster {
+  grid-column: 4; gap: 10px; padding-inline: 9px 8px;
+  border-inline-start-color: transparent; border-radius: 0 999px 999px 0;
+}
+.app-header[data-split="true"] .header-inner {
+  grid-template-columns: minmax(0,0fr) max-content minmax(0,1fr) max-content minmax(0,0fr);
+}
+.app-header[data-split="true"] :is(.header-brand,.header-cluster) {
+  border-radius: 999px; background: color-mix(in srgb, var(--ink) 87%, transparent);
+  border-color: #ffffff30; box-shadow: 0 8px 32px #0005;
+}
+.app-header[data-split="true"] .header-brand::after { opacity: 0; }
+.desktop-nav { display: flex; align-items: center; gap: 3px; }
+.desktop-nav a {
+  display: flex; align-items: center; height: 40px; padding-inline: 13px; border-radius: 999px;
+  color: var(--muted-foreground); white-space: nowrap; font-size: .85rem; font-weight: 650;
+  transition: color .2s, background-color .2s;
+}
+.app-header :is(.profile-trigger,.search-trigger) {
+  border-color: transparent; background: transparent; box-shadow: none; border-radius: 999px;
+}
+.app-header :is(.account-name,.search-trigger) { color: var(--paper); }
+.app-header .desktop-nav a:hover { background: #ffffff10; color: var(--paper); }
+.app-header .desktop-nav a[aria-current] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary);
+}
 .app-header :is(.search-trigger,.profile-trigger):hover { background: #ffffff17; }
-.header-actions { display: flex; align-items: center; gap: 8px; }
+.header-actions { display: flex; align-items: center; gap: 5px; padding-inline-start: 10px; border-inline-start: 1px solid #ffffff24; }
 .desktop-account { display: flex; align-items: center; gap: 4px; }
 .account-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: .82rem; }
 .header-actions .menu-trigger { display: none; }
@@ -183,10 +217,16 @@ button:disabled { cursor: default; }
   .poster-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
   .shelf-track > * { flex-basis: calc((100% - 4 * clamp(12px,1.25vw,20px)) / 5); }
 }
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .desktop-nav, .header-actions .desktop-account { display: none; }
   .header-actions .menu-trigger { display: inline-flex; min-width: 44px; min-height: 44px; }
-  .header-inner { height: 62px; }
+  .header-inner { height: 68px; }
+  .header-brand, .header-cluster { height: 52px; }
+  .header-brand { width: 62px; }
+  .header-brand .brand-mark { width: 34px; }
+  .header-brand::after { inset-block: 14px; }
+  .header-cluster { gap: 6px; padding-inline: 6px 7px; }
+  .header-actions { padding-inline-start: 0; border: 0; }
   .event-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 680px) {
@@ -218,7 +258,6 @@ button:disabled { cursor: default; }
   .auth-page { padding-block: 16px; }
 }
 @media (max-width: 370px) {
-  .header-inner { gap: 8px; }
   .poster-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .filter-group button { padding-inline: 8px; }
 }
@@ -252,12 +291,11 @@ button:disabled { cursor: default; }
 .account-dropdown-separator { height: 1px; margin: 4px 6px; background: var(--border); }
 .account-logout { color: var(--destructive); }
 .account-dropdown-error { margin: 6px; padding: 8px; border-radius: 6px; color: var(--destructive); background: var(--background); font-size: .75rem; line-height: 1.4; }
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .profile-trigger { width: 42px; padding: 4px; justify-content: center; }
   .profile-trigger .account-name, .account-chevron { display: none; }
 }
 @media (max-width: 420px) {
-  .header-inner { gap: 8px; }
   .header-actions { gap: 5px; }
   .header-actions .search-trigger, .header-actions .menu-trigger { width: 36px; min-width: 36px; height: 36px; min-height: 36px; }
   .profile-trigger { width: 36px; min-height: 36px; padding: 2px; }
