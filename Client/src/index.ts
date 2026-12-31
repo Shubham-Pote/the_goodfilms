@@ -55,6 +55,9 @@ const server = serve({
   hostname: "0.0.0.0",
   port: Number(process.env.PORT || 3000),
   routes: {
+    "/favicon.ico": new Response(Bun.file(new URL("../public/favicon.ico", import.meta.url))),
+    "/apple-touch-icon.png": new Response(Bun.file(new URL("../public/apple-touch-icon.png", import.meta.url))),
+    "/social-card.jpg": new Response(Bun.file(new URL("../public/social-card.jpg", import.meta.url))),
     // Proxy API and auth requests to the Express server.
     "/api/*": proxyApi,
     // Serve index.html for all unmatched routes.
