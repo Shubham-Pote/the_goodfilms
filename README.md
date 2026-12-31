@@ -1,16 +1,16 @@
-<h1 align="center"><a href="https://the-goodfilms.onrender.com/"><img src=".github/assets/marquee.webp" width="100%" alt="The Good Films"></a></h1>
+<h1 align="center"><a href="https://goodfilms.shubhh.me/"><img src=".github/assets/marquee.webp" width="100%" alt="The Good Films"></a></h1>
 
 <p align="center"><strong>Great stories. One screen. Your next watch.</strong></p>
 
 <p align="center">
-  <a href="https://the-goodfilms.onrender.com/"><img src=".github/assets/ticket-open.webp" width="166" alt="Open The Good Films"></a>
+  <a href="https://goodfilms.shubhh.me/"><img src=".github/assets/ticket-open.webp" width="166" alt="Open The Good Films"></a>
   <a href="#find-your-next-watch"><img src=".github/assets/ticket-catalog.webp" width="166" alt="Explore catalog"></a>
   <a href="#local-development"><img src=".github/assets/ticket-local.webp" width="166" alt="Run locally"></a>
   <a href="#architecture"><img src=".github/assets/ticket-architecture.webp" width="166" alt="Architecture"></a>
 </p>
 
 <p align="center">
-  <a href="https://the-goodfilms.onrender.com/"><picture>
+  <a href="https://goodfilms.shubhh.me/"><picture>
     <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset=".github/assets/movies-mobile.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/movies.webp">
     <source media="(max-width: 600px)" srcset=".github/assets/tour-mobile.webp">
@@ -18,7 +18,7 @@
   </picture></a>
 </p>
 
-**Try the [demo](https://the-goodfilms.onrender.com/)** with username `test` and password `test123`. Press <kbd>/</kbd> to search for *Interstellar*, then open the poster to see the cast and runtime.
+**Try the [demo](https://goodfilms.shubhh.me/)** with username `test` and password `test123`. Press <kbd>/</kbd> to search for *Interstellar*, then open the poster to see the cast and runtime.
 
 <p align="center">
   <img src=".github/assets/divider-clapper.webp" width="440" alt="">
@@ -27,9 +27,9 @@
 ## Find your next watch
 
 <p align="center">
-  <a href="https://the-goodfilms.onrender.com/?tab=movies"><img src=".github/assets/catalog-movies.webp" width="240" alt="Movies — Browse films by genre or popularity."></a>
-  <a href="https://the-goodfilms.onrender.com/?tab=tv"><img src=".github/assets/catalog-tv.webp" width="240" alt="TV Shows — See what’s airing today."></a>
-  <a href="https://the-goodfilms.onrender.com/?tab=anime"><img src=".github/assets/catalog-anime.webp" width="240" alt="Anime — Browse genres and top picks."></a>
+  <a href="https://goodfilms.shubhh.me/?tab=movies"><img src=".github/assets/catalog-movies.webp" width="240" alt="Movies — Browse films by genre or popularity."></a>
+  <a href="https://goodfilms.shubhh.me/?tab=tv"><img src=".github/assets/catalog-tv.webp" width="240" alt="TV Shows — See what’s airing today."></a>
+  <a href="https://goodfilms.shubhh.me/?tab=anime"><img src=".github/assets/catalog-anime.webp" width="240" alt="Anime — Browse genres and top picks."></a>
 </p>
 
 <p align="center">
@@ -61,7 +61,7 @@ Return to **Home** for **Continue Watching**. Clearing site data removes your pr
   </picture>
 </p>
 
-Open [Live](https://the-goodfilms.onrender.com/live) to switch between **Live now**, **Upcoming** and **Past events**. Administrators can create events and add HLS or DASH streams at `/admin/live`.
+Open [Live](https://goodfilms.shubhh.me/live) to switch between **Live now**, **Upcoming** and **Past events**. Administrators can create events and add HLS or DASH streams at `/admin/live`.
 
 <p align="center">
   <img src=".github/assets/divider-ticket.webp" width="440" alt="">
@@ -158,7 +158,7 @@ Open <http://localhost:3000/signup> and create a local account. The demo account
 
 The client needs no local environment file by default. For a different API address, copy [Client/.env.example](Client/.env.example) to `Client/.env`, set `BUN_PUBLIC_API_BASE_URL` to the API origin without `/api`, and restart the client. Public variables are visible in the browser.
 
-In production, leave `BUN_PUBLIC_API_BASE_URL` unset so the browser calls `/api/*` on its own origin. `Client/vercel.json` and the Bun server in `Client/src/index.ts` forward those requests to the API, which keeps the Better Auth session cookie first-party. Set `API_UPSTREAM_URL` on the Bun server when the API is not `https://the-goodfilmsbe.onrender.com`. Session cookies are `HttpOnly`, so authentication flows must use the proxied origin rather than calling a different site directly.
+In production, leave `BUN_PUBLIC_API_BASE_URL` unset so the browser calls `/api/*` on its own origin. `Client/vercel.json` and the Bun server in `Client/src/index.ts` forward those requests to the API, which keeps the Better Auth session cookie first-party. Set `API_UPSTREAM_URL` on the Bun server to override the default API endpoint, for example with `https://api-goodfilms.shubhh.me`. Session cookies are `HttpOnly`, so authentication flows must use the proxied origin rather than calling a different site directly.
 
 ### Production deployment
 
@@ -166,7 +166,7 @@ In production, leave `BUN_PUBLIC_API_BASE_URL` unset so the browser calls `/api/
 2. Add `BETTER_AUTH_SECRET` (random 32 bytes), `BETTER_AUTH_URL`, `FRONTEND_URL`, and the Google OAuth credentials to the API host. `BETTER_AUTH_URL` and `FRONTEND_URL` must be the real HTTPS origins.
 3. In `Server/`, run `bun run build` to generate Prisma Client. Back up the database before applying migrations with `bun run db:migrate`.
 4. Deploy the API first.
-5. Deploy the client so `/api/*` is served from the frontend origin (Vercel rewrite or Bun proxy). Remove any direct cross-origin `BUN_PUBLIC_API_BASE_URL` value from the client build, and register the production Google callback URL as `<frontend-origin>/api/auth/callback/google`.
+5. Deploy the client so `/api/*` is served from the frontend origin (Vercel rewrite or Bun proxy). Remove any direct cross-origin `BUN_PUBLIC_API_BASE_URL` value from the client build, and register the production Google callback URL as `https://goodfilms.shubhh.me/api/auth/callback/google`.
 
 ## Architecture
 
@@ -200,5 +200,5 @@ For a local smoke test, sign in, search for a film, open its details and check t
 </p>
 
 <p align="center">
-  <a href="https://the-goodfilms.onrender.com/"><img src=".github/assets/end-credits.webp" width="100%" alt="The credits roll. Another story awaits. Open The Good Films."></a>
+  <a href="https://goodfilms.shubhh.me/"><img src=".github/assets/end-credits.webp" width="100%" alt="The credits roll. Another story awaits. Open The Good Films."></a>
 </p>
