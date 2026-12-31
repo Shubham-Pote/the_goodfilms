@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://the-goodfilmsbe.onrender.com/api/:path*"
+      "destination": "https://the-goodfilms-api.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",

@@ -1,0 +1,8 @@
+**/.env
+**/.env.*
+**/node_modules
+**/.vercel
+**/dist
+**/generated
+**/.agents
+**/.playwright-mcp

@@ -39,9 +39,11 @@ app.use(handleError);
 
 const { PORT } = config;
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+  });
+}
 
 // Add a simple health check route for the root URL
 app.get("/", (_req, res) => {
